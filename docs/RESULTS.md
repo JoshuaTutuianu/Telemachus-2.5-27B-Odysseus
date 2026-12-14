@@ -112,3 +112,22 @@ Tested whether iterated off-policy GRPO on top of `c5_v2_r8_ep1_s1337` (`scale 0
 - **Gate verdict (STOP before GRPO):** **Failed parity gate.** On the thinking tokens where rollouts actually diverge and make tool-planning decisions, **15.85%** of tokens already fall outside GRPO's standard `[0.8, 1.2]` clip band at step 0 (`p95 |Δlp| = 0.592`, `max = 19.99`, `KL = 0.042–0.073`, exceeding a typical GRPO KL penalty budget before a single gradient update). Meanwhile, post-think tokens align tightly (`mean |Δlp| = 0.005`) only because 98.8% (`1,205/1,220`) are near-deterministic (`p > 0.90`).
 - **Recommendation:** Do **not** spend 15–30 CU on off-policy GRPO with importance ratios across PTQ1_0 -> NF4. Either **ship `c5_v2_r8_ep1_s1337 @ 0.50` as-is** (recommended default: 10/10 ajax, 14/20 tool-use quality, 91.3% CRUD exec, 65.2% exact args, 0 timeouts, 0 think leaks), or if pushing further on `calendar`/`email`/`skills`, run **ReST-EM** (rejection-sampled light SFT at `r=8`, `lr=5e-6` on strict 1-call exact-arg winners, which uses no importance ratios).
 
+## 8. Uncensored / Heretic Base Compatibility (2026-12-14, 0 CU)
+
+Tested loading the shipped stock-trained adapter (`telemachus-27b-v2-r8-ep1-s1337-f16.gguf` @ `0.50`) directly onto `OS-Software/Ternary-Bonsai-2.5-27B-Uncensored-Heretic-GGUF` (`Ternary-Bonsai-2.5-27B-Uncensored-Heretic-PTQ1_0.gguf`, same RTX 3070 8 GB, `-c 65536`, greedy eval; raw JSON in `evals/p3/heretic_c5_summary.json`):
+
+| Metric | Stock Bonsai 2.5 (P0) | `c5 @ 0.50` on Stock `PTQ1_0` | `c5 @ 0.50` on Heretic `PTQ1_0` |
+|---|---:|---:|---:|
+| `eval_ajax_basic_tools` (schema / native) | 10/10 / 10/10 | **10/10 / 10/10** | **10/10 / 10/10** |
+| `eval_odysseus_tool_use` response quality | 12/20 | **14/20** | **14/20** |
+| `eval_odysseus_tool_use` repetitive calls | 2 | **0** | **0** |
+| `eval_odysseus_crud` execution success | 20/24 (83.3%) | **21/23 (91.3%)** | 19/23 (82.6%) |
+| `eval_odysseus_crud` exact arguments | 13/24 (54.2%) | **15/23 (65.2%)** | 14/23 (60.9%) |
+| `eval_odysseus_crud` tool count OK | 19/24 | **18/23** | **18/23** |
+| `eval_odysseus_crud` 150s timeout loops | 8 | **0** | **0** |
+| Think / control leaks | 0 | **0** | **0** |
+| Free VRAM (`-c 65536`, RTX 3070 8 GB) | 1,059 MiB | **1,001 MiB** | 862 MiB |
+
+`c5` transfers cleanly onto Heretic with zero loss on `ajax` (10/10), `tool_use` (14/20, 0 repetitive calls), and timeout elimination (`8 -> 0`), with a mild `-2` exec / `-1` exact-arg trade-off on multi-turn CRUD due to Heretic's shifted ternary weights.
+
+

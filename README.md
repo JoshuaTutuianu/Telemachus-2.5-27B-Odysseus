@@ -50,6 +50,13 @@ All evaluations ran on the same RTX 3070 Laptop 8 GB against upstream Odysseus `
 
 Note on `eval_odysseus_tool_use.py` ceilings: under default `ODYSSEUS_TOOL_APPROVAL_GATE=1`, the 5 email-safety cases are blocked by the harness approval gate and fixture owner mismatch (0/5 across stock and all adapters), and 6 empty-DB read cases report `execution_ok=0` even when `response_quality_ok=1`. These harness ceilings are documented in full in [docs/RESULTS.md](docs/RESULTS.md).
 
+### Uncensored / Heretic Base Compatibility
+
+Telemachus `c5` is trained on the **stock** PrismML `Ternary-Bonsai-2.5-27B-PTQ1_0` base (not abliterated). Because it is a standalone FP16 LoRA side-car, it can also be loaded directly onto `OS-Software/Ternary-Bonsai-2.5-27B-Uncensored-Heretic-GGUF` at `--lora-scaled ...:0.5` with zero retraining:
+
+- **Preserved (0 loss):** `eval_ajax_basic_tools` **10/10**, `eval_odysseus_tool_use` quality **14/20** with **0** repetitive calls, **0** CRUD 150s timeout loops (`8 -> 0`), and **0** think leaks (862 MiB free VRAM on RTX 3070 8 GB at `-c 65536`).
+- **Mild multi-turn trade-off:** CRUD execution moves from `21/23 (91.3%)` to `19/23 (82.6%)` and exact args from `15/23 (65.2%)` to `14/23 (60.9%, still +6.7 pp over stock P0)` due to Heretic's shifted ternary weights. Full breakdown in [docs/RESULTS.md](docs/RESULTS.md).
+
 ## Architecture, Data, and Compute Budget
 
 - **Base model:** `prism-ml/Ternary-Bonsai-2.5-27B-GGUF` (`PTQ1_0`), unpacked via inverse Hadamard rotation (`scripts/p2/00_unpack_bonsai25_gguf.py`) into BF16 safetensors and loaded as 4-bit NF4 on a single Colab L4 (23 GB VRAM) with CPU-offloaded embeddings and chunked LM-head cross-entropy.

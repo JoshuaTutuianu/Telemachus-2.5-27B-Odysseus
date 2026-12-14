@@ -1,0 +1,37 @@
+{
+  "heretic_c5_s050": {
+    "lora": "loras\\telemachus-27b-v2-r8-ep1-s1337-f16.gguf",
+    "scale": "0.5",
+    "vram": "7157 MiB, 862 MiB",
+    "ajax": {
+      "cases": 10,
+      "schema_ok": 10,
+      "native_ok": 10,
+      "total_calls": 9,
+      "avg_s": 4.13
+    },
+    "tool_use": {
+      "cases": 20,
+      "native": 15,
+      "contract": 14,
+      "exec_ok": 8,
+      "qual_ok": 14,
+      "clean_ok": 8,
+      "rep_calls": 0,
+      "dup_text": 0,
+      "stream_err": 0,
+      "total_calls": 0
+    },
+    "crud": {
+      "turns": 23,
+      "native": 21,
+      "first_action": 17,
+      "tool_count_ok": 18,
+      "exact_arg": 14,
+      "exec_ok": 19,
+      "stream_err": 0,
+      "think_leaks": null,
+      "total_calls": null
+    }
+  }
+}
