@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.env
+*.gguf
+*.safetensors
+*.bin
+eval_cookie.json

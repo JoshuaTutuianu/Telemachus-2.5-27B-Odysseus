@@ -1,0 +1,12 @@
+{
+  "file": "/content/out/c5_v2_r8_ep1_s1337/telemachus-27b-v2-r8-ep1-s1337-f16.gguf",
+  "size_mb": 79.73,
+  "sha256": "7e74f3990a66035ecfe1c103df8d74a6429aae194c0a8e379f59dfccfbac6f18",
+  "arch": "qwen35",
+  "alpha": 16.0,
+  "num_tensors": 512,
+  "verified_base": {
+    "name": "Ternary-Bonsai-2.5-27B-PTQ1_0.gguf",
+    "tensors_checked": 512
+  }
+}

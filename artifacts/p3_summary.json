@@ -1,0 +1,533 @@
+{
+  "c1_r8_s035": {
+    "lora": "loras\\telemachus-27b-r8-ep1-f16.gguf",
+    "scale": "0.35",
+    "vram": "7018 MiB, 1001 MiB",
+    "ajax": {
+      "cases": 10,
+      "schema_ok": 10,
+      "native_ok": 10,
+      "total_calls": 9,
+      "avg_s": 4.13
+    },
+    "tool_use": {
+      "cases": 20,
+      "native": 15,
+      "contract": 14,
+      "exec_ok": 8,
+      "qual_ok": 14,
+      "clean_ok": 8,
+      "rep_calls": 0,
+      "dup_text": 0,
+      "stream_err": 0,
+      "total_calls": 0
+    }
+  },
+  "c1_r8_s050": {
+    "lora": "loras\\telemachus-27b-r8-ep1-f16.gguf",
+    "scale": "0.5",
+    "vram": "7018 MiB, 1001 MiB",
+    "ajax": {
+      "cases": 10,
+      "schema_ok": 10,
+      "native_ok": 10,
+      "total_calls": 9,
+      "avg_s": 4.35
+    },
+    "tool_use": {
+      "cases": 20,
+      "native": 15,
+      "contract": 14,
+      "exec_ok": 8,
+      "qual_ok": 13,
+      "clean_ok": 8,
+      "rep_calls": 1,
+      "dup_text": 0,
+      "stream_err": 0,
+      "total_calls": 0
+    }
+  },
+  "c1_r8_s065": {
+    "lora": "loras\\telemachus-27b-r8-ep1-f16.gguf",
+    "scale": "0.65",
+    "vram": "7018 MiB, 1001 MiB",
+    "ajax": {
+      "cases": 10,
+      "schema_ok": 10,
+      "native_ok": 10,
+      "total_calls": 9,
+      "avg_s": 4.5
+    },
+    "tool_use": {
+      "cases": 20,
+      "native": 15,
+      "contract": 14,
+      "exec_ok": 8,
+      "qual_ok": 14,
+      "clean_ok": 8,
+      "rep_calls": 0,
+      "dup_text": 0,
+      "stream_err": 0,
+      "total_calls": 0
+    },
+    "crud": {
+      "turns": 23,
+      "native": 21,
+      "first_action": 18,
+      "tool_count_ok": 17,
+      "exact_arg": 15,
+      "exec_ok": 20,
+      "stream_err": 0,
+      "think_leaks": null,
+      "total_calls": null
+    }
+  },
+  "c1_r8_s100": {
+    "lora": "loras\\telemachus-27b-r8-ep1-f16.gguf",
+    "scale": "1.0",
+    "vram": "7018 MiB, 1001 MiB",
+    "ajax": {
+      "cases": 10,
+      "schema_ok": 10,
+      "native_ok": 10,
+      "total_calls": 9,
+      "avg_s": 4.31
+    },
+    "tool_use": {
+      "cases": 20,
+      "native": 15,
+      "contract": 14,
+      "exec_ok": 8,
+      "qual_ok": 14,
+      "clean_ok": 8,
+      "rep_calls": 0,
+      "dup_text": 0,
+      "stream_err": 0,
+      "total_calls": 0
+    }
+  },
+  "c2_r16_s035": {
+    "lora": "loras\\telemachus-27b-r16-ep1-f16.gguf",
+    "scale": "0.35",
+    "vram": "7094 MiB, 925 MiB",
+    "ajax": {
+      "cases": 10,
+      "schema_ok": 10,
+      "native_ok": 10,
+      "total_calls": 9,
+      "avg_s": 4.46
+    },
+    "tool_use": {
+      "cases": 20,
+      "native": 15,
+      "contract": 14,
+      "exec_ok": 8,
+      "qual_ok": 14,
+      "clean_ok": 8,
+      "rep_calls": 0,
+      "dup_text": 0,
+      "stream_err": 0,
+      "total_calls": 0
+    }
+  },
+  "c2_r16_s050": {
+    "lora": "loras\\telemachus-27b-r16-ep1-f16.gguf",
+    "scale": "0.5",
+    "vram": "7094 MiB, 925 MiB",
+    "ajax": {
+      "cases": 10,
+      "schema_ok": 10,
+      "native_ok": 10,
+      "total_calls": 9,
+      "avg_s": 4.42
+    },
+    "tool_use": {
+      "cases": 20,
+      "native": 15,
+      "contract": 14,
+      "exec_ok": 8,
+      "qual_ok": 14,
+      "clean_ok": 8,
+      "rep_calls": 0,
+      "dup_text": 0,
+      "stream_err": 0,
+      "total_calls": 0
+    },
+    "crud": {
+      "turns": 23,
+      "native": 21,
+      "first_action": 16,
+      "tool_count_ok": 16,
+      "exact_arg": 15,
+      "exec_ok": 20,
+      "stream_err": 0,
+      "think_leaks": null,
+      "total_calls": null
+    }
+  },
+  "c2_r16_s065": {
+    "lora": "loras\\telemachus-27b-r16-ep1-f16.gguf",
+    "scale": "0.65",
+    "vram": "7094 MiB, 925 MiB",
+    "ajax": {
+      "cases": 10,
+      "schema_ok": 10,
+      "native_ok": 10,
+      "total_calls": 9,
+      "avg_s": 4.44
+    },
+    "tool_use": {
+      "cases": 20,
+      "native": 15,
+      "contract": 14,
+      "exec_ok": 8,
+      "qual_ok": 12,
+      "clean_ok": 8,
+      "rep_calls": 2,
+      "dup_text": 0,
+      "stream_err": 0,
+      "total_calls": 0
+    }
+  },
+  "c2_r16_s100": {
+    "lora": "loras\\telemachus-27b-r16-ep1-f16.gguf",
+    "scale": "1.0",
+    "vram": "7094 MiB, 925 MiB",
+    "ajax": {
+      "cases": 10,
+      "schema_ok": 10,
+      "native_ok": 9,
+      "total_calls": 8,
+      "avg_s": 4.47
+    },
+    "tool_use": {
+      "cases": 20,
+      "native": 15,
+      "contract": 14,
+      "exec_ok": 8,
+      "qual_ok": 14,
+      "clean_ok": 8,
+      "rep_calls": 0,
+      "dup_text": 0,
+      "stream_err": 0,
+      "total_calls": 0
+    }
+  },
+  "c3_v2_r16_ep2_s035": {
+    "lora": "loras\\telemachus-27b-v2-r16-ep2-f16.gguf",
+    "scale": "0.35",
+    "vram": "7094 MiB, 925 MiB",
+    "ajax": {
+      "cases": 10,
+      "schema_ok": 10,
+      "native_ok": 10,
+      "total_calls": 9,
+      "avg_s": 4.16
+    },
+    "tool_use": {
+      "cases": 20,
+      "native": 15,
+      "contract": 14,
+      "exec_ok": 8,
+      "qual_ok": 12,
+      "clean_ok": 8,
+      "rep_calls": 2,
+      "dup_text": 0,
+      "stream_err": 0,
+      "total_calls": 0
+    }
+  },
+  "c3_v2_r16_ep2_s050": {
+    "lora": "loras\\telemachus-27b-v2-r16-ep2-f16.gguf",
+    "scale": "0.5",
+    "vram": "7094 MiB, 925 MiB",
+    "ajax": {
+      "cases": 10,
+      "schema_ok": 10,
+      "native_ok": 9,
+      "total_calls": 8,
+      "avg_s": 4.4
+    },
+    "tool_use": {
+      "cases": 20,
+      "native": 15,
+      "contract": 14,
+      "exec_ok": 8,
+      "qual_ok": 13,
+      "clean_ok": 8,
+      "rep_calls": 1,
+      "dup_text": 0,
+      "stream_err": 0,
+      "total_calls": 0
+    },
+    "crud": {
+      "turns": 23,
+      "native": 21,
+      "first_action": 17,
+      "tool_count_ok": 16,
+      "exact_arg": 13,
+      "exec_ok": 20,
+      "stream_err": 0,
+      "think_leaks": null,
+      "total_calls": null
+    }
+  },
+  "c3_v2_r16_ep2_s065": {
+    "lora": "loras\\telemachus-27b-v2-r16-ep2-f16.gguf",
+    "scale": "0.65",
+    "vram": "7094 MiB, 925 MiB",
+    "ajax": {
+      "cases": 10,
+      "schema_ok": 10,
+      "native_ok": 9,
+      "total_calls": 8,
+      "avg_s": 4.22
+    },
+    "tool_use": {
+      "cases": 20,
+      "native": 15,
+      "contract": 14,
+      "exec_ok": 8,
+      "qual_ok": 14,
+      "clean_ok": 8,
+      "rep_calls": 0,
+      "dup_text": 0,
+      "stream_err": 0,
+      "total_calls": 0
+    },
+    "crud": {
+      "turns": 23,
+      "native": 22,
+      "first_action": 17,
+      "tool_count_ok": 17,
+      "exact_arg": 13,
+      "exec_ok": 19,
+      "stream_err": 1,
+      "think_leaks": null,
+      "total_calls": null
+    }
+  },
+  "c3_v2_r16_ep2_s100": {
+    "lora": "loras\\telemachus-27b-v2-r16-ep2-f16.gguf",
+    "scale": "1.0",
+    "vram": "7094 MiB, 925 MiB",
+    "ajax": {
+      "cases": 10,
+      "schema_ok": 10,
+      "native_ok": 9,
+      "total_calls": 8,
+      "avg_s": 4.01
+    },
+    "tool_use": {
+      "cases": 20,
+      "native": 15,
+      "contract": 14,
+      "exec_ok": 8,
+      "qual_ok": 14,
+      "clean_ok": 8,
+      "rep_calls": 0,
+      "dup_text": 0,
+      "stream_err": 0,
+      "total_calls": 0
+    }
+  },
+  "c4_v2_r8_ep1_s035": {
+    "lora": "loras\\telemachus-27b-v2-r8-ep1-f16.gguf",
+    "scale": "0.35",
+    "vram": "7018 MiB, 1001 MiB",
+    "ajax": {
+      "cases": 10,
+      "schema_ok": 10,
+      "native_ok": 10,
+      "total_calls": 9,
+      "avg_s": 4.04
+    },
+    "tool_use": {
+      "cases": 20,
+      "native": 15,
+      "contract": 14,
+      "exec_ok": 8,
+      "qual_ok": 14,
+      "clean_ok": 8,
+      "rep_calls": 0,
+      "dup_text": 0,
+      "stream_err": 0,
+      "total_calls": 0
+    },
+    "crud": {
+      "turns": 23,
+      "native": 21,
+      "first_action": 17,
+      "tool_count_ok": 18,
+      "exact_arg": 13,
+      "exec_ok": 18,
+      "stream_err": 1,
+      "think_leaks": null,
+      "total_calls": null
+    }
+  },
+  "c4_v2_r8_ep1_s050": {
+    "lora": "loras\\telemachus-27b-v2-r8-ep1-f16.gguf",
+    "scale": "0.5",
+    "vram": "7018 MiB, 1001 MiB",
+    "ajax": {
+      "cases": 10,
+      "schema_ok": 10,
+      "native_ok": 9,
+      "total_calls": 8,
+      "avg_s": 4.48
+    },
+    "tool_use": {
+      "cases": 20,
+      "native": 15,
+      "contract": 14,
+      "exec_ok": 8,
+      "qual_ok": 14,
+      "clean_ok": 8,
+      "rep_calls": 0,
+      "dup_text": 0,
+      "stream_err": 0,
+      "total_calls": 0
+    },
+    "crud": {
+      "turns": 23,
+      "native": 21,
+      "first_action": 17,
+      "tool_count_ok": 18,
+      "exact_arg": 14,
+      "exec_ok": 19,
+      "stream_err": 0,
+      "think_leaks": null,
+      "total_calls": null
+    }
+  },
+  "c4_v2_r8_ep1_s065": {
+    "lora": "loras\\telemachus-27b-v2-r8-ep1-f16.gguf",
+    "scale": "0.65",
+    "vram": "7018 MiB, 1001 MiB",
+    "ajax": {
+      "cases": 10,
+      "schema_ok": 10,
+      "native_ok": 9,
+      "total_calls": 8,
+      "avg_s": 4.57
+    },
+    "tool_use": {
+      "cases": 20,
+      "native": 15,
+      "contract": 14,
+      "exec_ok": 8,
+      "qual_ok": 14,
+      "clean_ok": 8,
+      "rep_calls": 0,
+      "dup_text": 0,
+      "stream_err": 0,
+      "total_calls": 0
+    },
+    "crud": {
+      "turns": 23,
+      "native": 21,
+      "first_action": 17,
+      "tool_count_ok": 17,
+      "exact_arg": 13,
+      "exec_ok": 19,
+      "stream_err": 1,
+      "think_leaks": null,
+      "total_calls": null
+    }
+  },
+  "c4_v2_r8_ep1_s100": {
+    "lora": "loras\\telemachus-27b-v2-r8-ep1-f16.gguf",
+    "scale": "1.0",
+    "vram": "7018 MiB, 1001 MiB",
+    "ajax": {
+      "cases": 10,
+      "schema_ok": 10,
+      "native_ok": 9,
+      "total_calls": 8,
+      "avg_s": 4.66
+    },
+    "tool_use": {
+      "cases": 20,
+      "native": 15,
+      "contract": 14,
+      "exec_ok": 8,
+      "qual_ok": 14,
+      "clean_ok": 8,
+      "rep_calls": 0,
+      "dup_text": 0,
+      "stream_err": 0,
+      "total_calls": 0
+    }
+  },
+  "c5_v2_r8_s1337_s035": {
+    "lora": "loras\\telemachus-27b-v2-r8-ep1-s1337-f16.gguf",
+    "scale": "0.35",
+    "vram": "7018 MiB, 1001 MiB",
+    "ajax": {
+      "cases": 10,
+      "schema_ok": 10,
+      "native_ok": 10,
+      "total_calls": 9,
+      "avg_s": 4.08
+    },
+    "tool_use": {
+      "cases": 20,
+      "native": 15,
+      "contract": 14,
+      "exec_ok": 8,
+      "qual_ok": 14,
+      "clean_ok": 8,
+      "rep_calls": 0,
+      "dup_text": 0,
+      "stream_err": 0,
+      "total_calls": 0
+    },
+    "crud": {
+      "turns": 23,
+      "native": 21,
+      "first_action": 18,
+      "tool_count_ok": 18,
+      "exact_arg": 15,
+      "exec_ok": 20,
+      "stream_err": 1,
+      "think_leaks": null,
+      "total_calls": null
+    }
+  },
+  "c5_v2_r8_s1337_s050": {
+    "lora": "loras\\telemachus-27b-v2-r8-ep1-s1337-f16.gguf",
+    "scale": "0.5",
+    "vram": "7018 MiB, 1001 MiB",
+    "ajax": {
+      "cases": 10,
+      "schema_ok": 10,
+      "native_ok": 10,
+      "total_calls": 9,
+      "avg_s": 4.49
+    },
+    "tool_use": {
+      "cases": 20,
+      "native": 15,
+      "contract": 14,
+      "exec_ok": 8,
+      "qual_ok": 14,
+      "clean_ok": 8,
+      "rep_calls": 0,
+      "dup_text": 0,
+      "stream_err": 0,
+      "total_calls": 0
+    },
+    "crud": {
+      "turns": 23,
+      "native": 21,
+      "first_action": 18,
+      "tool_count_ok": 18,
+      "exact_arg": 15,
+      "exec_ok": 21,
+      "stream_err": 0,
+      "think_leaks": null,
+      "total_calls": null
+    }
+  }
+}

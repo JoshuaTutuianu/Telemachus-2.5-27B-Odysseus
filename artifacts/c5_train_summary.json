@@ -1,0 +1,54 @@
+{
+  "tag": "c5_v2_r8_ep1_s1337",
+  "base_model": "/content/base-unpacked-2.5",
+  "precision": "nf4",
+  "max_seq_len": 5632,
+  "lora_r": 8,
+  "lora_alpha": 16,
+  "lora_dropout": 0.05,
+  "lr": 1e-05,
+  "epochs": 1.0,
+  "grad_accum": 4,
+  "seed": 1337,
+  "train_records": 299,
+  "val_records": 41,
+  "total_opt_steps": 75,
+  "total_tokens_seen": 1156545,
+  "elapsed_s": 6447.1,
+  "avg_tok_per_s": 179.4,
+  "peak_vram_gb": 21.77,
+  "val_loss_step0": 0.72381,
+  "val_loss_final": 0.68713,
+  "val_loss_best": 0.68713,
+  "val_loss_best_step": 75,
+  "eval_history": [
+    {
+      "opt_step": 0,
+      "val_loss": 0.72381,
+      "val_tokens": 7804,
+      "val_records": 41
+    },
+    {
+      "opt_step": 25,
+      "event": "eval",
+      "val_loss": 0.70503,
+      "val_tokens": 7804,
+      "val_records": 41
+    },
+    {
+      "opt_step": 50,
+      "event": "eval",
+      "val_loss": 0.68882,
+      "val_tokens": 7804,
+      "val_records": 41
+    },
+    {
+      "opt_step": 75,
+      "event": "eval",
+      "val_loss": 0.68713,
+      "val_tokens": 7804,
+      "val_records": 41
+    }
+  ],
+  "peft_dir": "/content/out/c5_v2_r8_ep1_s1337/peft"
+}

@@ -1,0 +1,220 @@
+{
+  "total_rollouts": 48,
+  "num_tasks": 12,
+  "nonzero_variance_groups": 5,
+  "nonzero_variance_rate": 0.4167,
+  "overall_reward_mean": 3.2458,
+  "overall_reward_std": 2.5007,
+  "strict_pass_total": 33,
+  "lenient_pass_total": 35,
+  "timeouts_total": 9,
+  "think_leaks_total": 0,
+  "invented_ids_total": 0,
+  "total_lp_tokens_captured": 70309,
+  "groups": [
+    {
+      "task_id": "tele_calendar_v2_0001",
+      "family": "calendar",
+      "n": 4,
+      "reward_mean": 4.75,
+      "reward_std": 0.0,
+      "reward_min": 4.75,
+      "reward_max": 4.75,
+      "strict_pass": "4/4",
+      "lenient_pass": "4/4",
+      "tool_calls": [
+        4,
+        4,
+        3,
+        4
+      ]
+    },
+    {
+      "task_id": "tele_calendar_v2_0002",
+      "family": "calendar",
+      "n": 4,
+      "reward_mean": -1.7875,
+      "reward_std": 0.999,
+      "reward_min": -3.5,
+      "reward_max": -1.1,
+      "strict_pass": "0/4",
+      "lenient_pass": "0/4",
+      "tool_calls": [
+        4,
+        0,
+        4,
+        5
+      ]
+    },
+    {
+      "task_id": "tele_calendar_v2_0003",
+      "family": "calendar",
+      "n": 4,
+      "reward_mean": -1.1875,
+      "reward_std": 0.1516,
+      "reward_min": -1.45,
+      "reward_max": -1.1,
+      "strict_pass": "0/4",
+      "lenient_pass": "0/4",
+      "tool_calls": [
+        5,
+        4,
+        4,
+        4
+      ]
+    },
+    {
+      "task_id": "tele_email_v2_contact_0001",
+      "family": "email",
+      "n": 4,
+      "reward_mean": 2.7625,
+      "reward_std": 0.5459,
+      "reward_min": 2.05,
+      "reward_max": 3.55,
+      "strict_pass": "0/4",
+      "lenient_pass": "1/4",
+      "tool_calls": [
+        7,
+        7,
+        7,
+        6
+      ]
+    },
+    {
+      "task_id": "tele_email_v2_contact_0002",
+      "family": "email",
+      "n": 4,
+      "reward_mean": 4.1625,
+      "reward_std": 0.6308,
+      "reward_min": 3.25,
+      "reward_max": 4.75,
+      "strict_pass": "2/4",
+      "lenient_pass": "3/4",
+      "tool_calls": [
+        6,
+        5,
+        5,
+        5
+      ]
+    },
+    {
+      "task_id": "tele_memory_v2_0001",
+      "family": "memory",
+      "n": 4,
+      "reward_mean": 4.75,
+      "reward_std": 0.0,
+      "reward_min": 4.75,
+      "reward_max": 4.75,
+      "strict_pass": "4/4",
+      "lenient_pass": "4/4",
+      "tool_calls": [
+        3,
+        3,
+        3,
+        3
+      ]
+    },
+    {
+      "task_id": "tele_memory_v2_0002",
+      "family": "memory",
+      "n": 4,
+      "reward_mean": 4.75,
+      "reward_std": 0.0,
+      "reward_min": 4.75,
+      "reward_max": 4.75,
+      "strict_pass": "4/4",
+      "lenient_pass": "4/4",
+      "tool_calls": [
+        3,
+        3,
+        3,
+        3
+      ]
+    },
+    {
+      "task_id": "tele_memory_v2_0003",
+      "family": "memory",
+      "n": 4,
+      "reward_mean": 4.75,
+      "reward_std": 0.0,
+      "reward_min": 4.75,
+      "reward_max": 4.75,
+      "strict_pass": "4/4",
+      "lenient_pass": "4/4",
+      "tool_calls": [
+        3,
+        3,
+        3,
+        3
+      ]
+    },
+    {
+      "task_id": "tele_notes_v2_0001",
+      "family": "notes",
+      "n": 4,
+      "reward_mean": 4.75,
+      "reward_std": 0.0,
+      "reward_min": 4.75,
+      "reward_max": 4.75,
+      "strict_pass": "4/4",
+      "lenient_pass": "4/4",
+      "tool_calls": [
+        3,
+        3,
+        3,
+        3
+      ]
+    },
+    {
+      "task_id": "tele_notes_v2_0003",
+      "family": "notes",
+      "n": 4,
+      "reward_mean": 4.75,
+      "reward_std": 0.0,
+      "reward_min": 4.75,
+      "reward_max": 4.75,
+      "strict_pass": "4/4",
+      "lenient_pass": "4/4",
+      "tool_calls": [
+        3,
+        3,
+        3,
+        3
+      ]
+    },
+    {
+      "task_id": "tele_notes_v2_0004",
+      "family": "notes",
+      "n": 4,
+      "reward_mean": 4.75,
+      "reward_std": 0.0,
+      "reward_min": 4.75,
+      "reward_max": 4.75,
+      "strict_pass": "4/4",
+      "lenient_pass": "4/4",
+      "tool_calls": [
+        3,
+        3,
+        3,
+        3
+      ]
+    },
+    {
+      "task_id": "tele_skills_v2_0007",
+      "family": "skills",
+      "n": 4,
+      "reward_mean": 1.75,
+      "reward_std": 3.0311,
+      "reward_min": -3.5,
+      "reward_max": 3.5,
+      "strict_pass": "3/4",
+      "lenient_pass": "3/4",
+      "tool_calls": [
+        0,
+        2,
+        2,
+        2
+      ]
+    }
+  ]
+}
