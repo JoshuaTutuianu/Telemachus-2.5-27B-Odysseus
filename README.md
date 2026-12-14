@@ -2,7 +2,7 @@
 
 An open, reproducible FP16 LoRA adapter for PrismML's frozen ternary [Ternary-Bonsai-2.5-27B-PTQ1_0](https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF) model, tuned specifically for the [Odysseus](https://github.com/odysseus-dev/odysseus) agent harness (`v0.20.19`) and sized to run on a single 8 GB consumer GPU.
 
-The shipped candidate (`c5_v2_r8_ep1_s1337`) is a 79.7 MB rank-8 F16 GGUF LoRA applied at inference scale `0.50` (`--lora-scaled telemachus-27b-v2-r8-ep1-s1337-f16.gguf:0.5`). Weights are attached to the [v1.0.0 GitHub Release](https://github.com/JoshuaTutuianu/Telemachus-2.5-27B-Odysseus/releases/tag/v1.0.0) in both F16 GGUF and Hugging Face PEFT safetensors formats.
+The shipped candidate (`c5_v2_r8_ep1_s1337`) is a 79.7 MB rank-8 F16 GGUF LoRA applied at inference scale `0.50` (`--lora-scaled telemachus-27b-v2-r8-ep1-s1337-f16.gguf:0.5`). Weights are available on [Hugging Face (`Josh128/Telemachus-2.5-27B-Odysseus`)](https://huggingface.co/Josh128/Telemachus-2.5-27B-Odysseus) and the [v1.0.0 GitHub Release](https://github.com/JoshuaTutuianu/Telemachus-2.5-27B-Odysseus/releases/tag/v1.0.0) in both F16 GGUF and Hugging Face PEFT safetensors formats.
 
 ## What It Is and Why It Exists
 
