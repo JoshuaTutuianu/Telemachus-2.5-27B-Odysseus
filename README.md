@@ -33,6 +33,8 @@ Odysseus discovers the endpoint automatically via `/v1/models` and `/props` with
 
 ## Headline Results (Same Hardware, Same Flags, Greedy Eval)
 
+![Telemachus c5 vs Stock Bonsai 2.5 27B Benchmark Comparison](assets/benchmark_comparison.png)
+
 All evaluations ran on the same RTX 3070 Laptop 8 GB against upstream Odysseus `v0.20.19` without modifying the harness source. Full candidate and scale-sweep tables live in [docs/RESULTS.md](docs/RESULTS.md), and the pre-registered evaluation contract lives in [docs/EVAL.md](docs/EVAL.md).
 
 | Metric | Stock Bonsai 2.5 27B (P0) | `c5_v2_r8_ep1_s1337` @ `0.50` | Delta |
@@ -60,6 +62,9 @@ Note on `eval_odysseus_tool_use.py` ceilings: under default `ODYSSEUS_TOOL_APPRO
 All negative results are preserved alongside positive gains. Six empirical findings stood out across training, evaluation, and RL feasibility testing:
 
 ### 1. Lower SFT validation loss produced a worse agent (ternary over-steering)
+
+![SFT Validation Loss Curves and Ternary Over-Steering Analysis](assets/training_and_oversteering.png)
+
 We trained five 27B candidates spanning `r=8` vs `r=16`, 1 epoch vs 2 epochs, and two random seeds:
 
 | Candidate | Corpus | LoRA | Epochs | Val Loss (Step 0 -> Final) | Ajax Native | CRUD Exact Args | CRUD Timeouts |
@@ -73,6 +78,9 @@ We trained five 27B candidates spanning `r=8` vs `r=16`, 1 epoch vs 2 epochs, an
 `c3_v2_r16_ep2` achieved the lowest validation loss (`0.6634`), yet regressed `ajax` from 10/10 to 9/10 and dropped CRUD exact-arg accuracy back from 15/23 to 13/23. On a frozen `PTQ1_0` ternary base, a light 1-epoch `r=8` adapter scaled to `0.50` at inference consistently outperformed heavier 2-epoch / higher-rank adapters. Selecting by task gates and scale sweeps rather than validation loss was critical.
 
 ### 2. Why we stopped before off-policy GRPO (GGUF-vs-NF4 logprob parity gate)
+
+![Stage B RL GGUF vs NF4 Logprob Parity Gate and Rollout Variance](assets/rl_parity_gate.png)
+
 After SFT eliminated timeout loops and repetitive calls, total CRUD tool-call count remained near stock parity (34 calls). Before spending 15 to 30 CU on iterated off-policy GRPO (generating rollouts locally on `llama-server` `PTQ1_0` and running gradients on Colab NF4), we ran a 0.83 CU token-level logprob parity gate (`scripts/rl/check_logprob_parity.py`) across 18 LLM calls (4,406 exact rollout tokens):
 
 | Token Slice (`scale=0.5` NF4 vs `PTQ1_0`) | Tokens | Mean `\|Δlp\|` | p95 `\|Δlp\|` | Max `\|Δlp\|` | Raw KL | Schulman k3 KL | Ratio outside `[0.8, 1.2]` | Top-1 Match |
@@ -99,6 +107,18 @@ Before running any evaluations, we verified that loading an exported F16 GGUF Lo
 - **`llama-server` logprobs with tools + streaming:** `llama-server` returns `HTTP 400: logprobs is not supported with tools + stream`. Calling non-streaming with `logprobs: true` and re-emitting OpenAI SSE chunks (`scripts/rl/container_proxy.py`) cleanly captures exact token IDs and pre-temperature raw logprobs.
 - **Mid-conversation `system` reminders:** Odysseus injects mid-conversation `system` messages that Qwen3.5 Jinja templates reject (`System message must be at the beginning`). Normalizing mid-conversation `system` messages to unsupervised `user` turns (`scripts/p2/train_telemachus_sft.py`) preserves the initial system prompt cleanly.
 - **Detached background loops on SSE timeout:** Closing a client SSE stream does not stop Odysseus's server-side agent loop, which can pile up requests on a single-slot `llama-server` (`-np 1`). Cooking and eval clients must call `POST /api/chat/stop/{session_id}` on timeout and poll `/slots` until idle.
+
+## Training & Evaluation Telemetry Dashboard
+
+To monitor Colab L4 training runs, VRAM usage, and multi-turn laptop CRUD sweeps in real time without burning GPU time on evals, we built a local telemetry dashboard tracking all P1/P2/P3/RL stages.
+
+**P2 Training Monitor (Colab L4 NF4 LoRA loss curves, step pace, VRAM, and run comparison):**
+
+![P2 Training Telemetry Dashboard](assets/dashboard_p2_training.png)
+
+**P3 Multi-Turn CRUD Evaluation Matrix (all 9 evaluated candidate/scale arms across 6 Odysseus workflows):**
+
+![P3 CRUD Evaluation Matrix Dashboard](assets/dashboard_p3_eval.png)
 
 ## Repository Layout
 
