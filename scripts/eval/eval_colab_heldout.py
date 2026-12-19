@@ -84,7 +84,7 @@ def evaluate_arm(
     causal.config.use_cache = True
     records: list[dict[str, Any]] = []
     t0 = time.perf_counter()
-    for pt in test_points:
+    for pt_idx, pt in enumerate(test_points, 1):
         p_ids = render_prompt_ids(tokenizer, pt.get("tools") or [], pt["messages"], enable_thinking)
         if len(p_ids) > max_seq_len - max_new_tokens:
             continue
@@ -106,6 +106,12 @@ def evaluate_arm(
             "is_no_tool": sc["is_no_tool"],
             **sc,
         })
+        if len(records) % 10 == 0 or pt_idx == len(test_points):
+            print(
+                f"  [eval] {len(records)}/{len(test_points)} pts ({time.perf_counter()-t0:.1f}s) "
+                f"pass={sum(1 for r in records if r['passed'])}/{len(records)}",
+                flush=True,
+            )
 
     elapsed = round(time.perf_counter() - t0, 1)
     tool_recs = [r for r in records if not r["is_no_tool"]]
@@ -182,7 +188,7 @@ def main() -> None:
         emb.to("cpu")
         _orig_emb_fwd = emb.forward
         def _cpu_embed_forward(self, input_ids):
-            return _orig_emb_fwd(input_ids.to("cpu")).to(input_ids.device, non_blocking=True)
+            return _orig_emb_fwd(input_ids.to("cpu")).to(torch.device("cuda:0"), non_blocking=True)
         emb.forward = types.MethodType(_cpu_embed_forward, emb)
 
     results: dict[str, Any] = {}

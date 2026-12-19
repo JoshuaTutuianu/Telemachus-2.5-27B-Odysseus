@@ -290,7 +290,7 @@ def main() -> None:
         emb.to("cpu")
         _orig_emb_fwd = emb.forward
         def _cpu_embed_forward(self, input_ids):
-            return _orig_emb_fwd(input_ids.to("cpu")).to(input_ids.device, non_blocking=True)
+            return _orig_emb_fwd(input_ids.to("cpu")).to(torch.device("cuda:0"), non_blocking=True)
         emb.forward = types.MethodType(_cpu_embed_forward, emb)
     model.enable_input_require_grads()
     model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
