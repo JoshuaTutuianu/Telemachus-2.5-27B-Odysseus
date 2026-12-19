@@ -21,10 +21,16 @@ import types
 from pathlib import Path
 from typing import Any
 
-import torch
-import torch.nn.functional as F
-from peft import PeftModel
-from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
+try:
+    import torch
+    import torch.nn.functional as F
+    from peft import PeftModel
+    from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
+except ImportError:  # Allow importing pure-Python parity math on CPU-only hosts
+    torch = None  # type: ignore[assignment]
+    F = None  # type: ignore[assignment]
+    PeftModel = None  # type: ignore[assignment]
+    AutoModelForCausalLM = AutoTokenizer = BitsAndBytesConfig = None  # type: ignore[assignment]
 
 
 def normalize_messages(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -82,38 +88,43 @@ def set_lora_scale(model: PeftModel, base_scalings: dict[str, float], scale: flo
                 mod.scaling[k] = base_scalings[name] * scale
 
 
-@torch.no_grad()
 def compute_completion_logprobs(
     model,
     prompt_ids: list[int],
     comp_ids: list[int],
     max_seq_len: int,
     chunk_size: int = 256,
+    device: torch.device | str | None = None,
 ) -> tuple[list[float], list[int]]:
     """Compute exact log P(comp_ids[i] | prompt_ids + comp_ids[:i]) via chunked lm_head."""
+    if not prompt_ids or not comp_ids:
+        return [], []
     total_len = len(prompt_ids) + len(comp_ids)
     if total_len > max_seq_len:
-        # Keep full completion if possible, left-truncate prompt only if needed?
-        # Better: skip or truncate right; for parity we must NOT alter prefix!
+        # Keep prefix intact; truncate right only if needed
         keep_comp = max(0, max_seq_len - len(prompt_ids))
         if keep_comp < 4:
             return [], []
         comp_ids = comp_ids[:keep_comp]
 
-    full_ids = prompt_ids + comp_ids
-    ids_t = torch.tensor([full_ids], dtype=torch.long, device="cuda")
     causal = model.base_model.model if hasattr(model, "base_model") else model
-    with torch.amp.autocast("cuda", dtype=torch.bfloat16):
+    if device is None:
+        device = next(causal.parameters()).device
+    device = torch.device(device)
+    full_ids = prompt_ids + comp_ids
+    ids_t = torch.tensor([full_ids], dtype=torch.long, device=device)
+    use_amp = device.type == "cuda"
+    with torch.no_grad(), torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=use_amp):
         hidden = causal.model(input_ids=ids_t, use_cache=False).last_hidden_state
         p_len = len(prompt_ids)
         c_len = len(comp_ids)
         # Position p_len - 1 predicts comp_ids[0], ..., p_len + c_len - 2 predicts comp_ids[c_len - 1]
         sel_h = hidden[0, p_len - 1 : p_len + c_len - 1, :]
-        target = torch.tensor(comp_ids, dtype=torch.long, device="cuda")
+        target = torch.tensor(comp_ids, dtype=torch.long, device=device)
         w = causal.lm_head.weight
 
         logprobs: list[float] = []
-        argmins_match: list[int] = []
+        argmax_match: list[int] = []
         for start in range(0, c_len, chunk_size):
             end = min(start + chunk_size, c_len)
             logits = F.linear(sel_h[start:end], w).float()
@@ -124,8 +135,43 @@ def compute_completion_logprobs(
             top1 = logits.argmax(dim=-1)
             eq = (top1 == tgt).to(torch.int32).cpu().tolist()
             logprobs.extend(lp)
-            argmins_match.extend(eq)
-    return logprobs, argmins_match
+            argmax_match.extend(eq)
+    return logprobs, argmax_match
+
+
+def split_think_tokens(
+    comp_ids: list[int],
+    gguf_lps: list[float],
+    nf4_lps: list[float],
+    hits: list[int],
+    think_end_id: int | None,
+) -> tuple[tuple[list[float], list[float], list[int]], tuple[list[float], list[float], list[int]]]:
+    """Split completion tokens into thinking vs post-think segments.
+
+    If `think_end_id` is None or does not appear in `comp_ids`, all tokens are placed
+    in post-think so non-thinking completions are not misclassified as thinking tokens.
+    """
+    has_think_end = think_end_id is not None and think_end_id in comp_ids
+    think_gguf: list[float] = []
+    think_nf4: list[float] = []
+    think_hits: list[int] = []
+    post_gguf: list[float] = []
+    post_nf4: list[float] = []
+    post_hits: list[int] = []
+
+    in_think = has_think_end
+    for tid, glp, nlp, h in zip(comp_ids, gguf_lps, nf4_lps, hits):
+        if in_think:
+            think_gguf.append(glp)
+            think_nf4.append(nlp)
+            think_hits.append(h)
+            if tid == think_end_id:
+                in_think = False
+        else:
+            post_gguf.append(glp)
+            post_nf4.append(nlp)
+            post_hits.append(h)
+    return (think_gguf, think_nf4, think_hits), (post_gguf, post_nf4, post_hits)
 
 
 def summarize_diffs(
@@ -280,19 +326,13 @@ def main() -> None:
             all_nf4.extend(nf4_lps)
             all_hits.extend(hits)
 
-            # Split into thinking vs post-think (tool call / final answer)
-            in_think = True
-            for tid, glp, nlp, h in zip(comp_ids, gguf_lps, nf4_lps, hits):
-                if in_think:
-                    think_gguf.append(glp)
-                    think_nf4.append(nlp)
-                    think_hits.append(h)
-                    if tid == think_end_id:
-                        in_think = False
-                else:
-                    post_gguf.append(glp)
-                    post_nf4.append(nlp)
-                    post_hits.append(h)
+            (tg, tn, th), (pg, pn, ph) = split_think_tokens(comp_ids, gguf_lps, nf4_lps, hits, think_end_id)
+            think_gguf.extend(tg)
+            think_nf4.extend(tn)
+            think_hits.extend(th)
+            post_gguf.extend(pg)
+            post_nf4.extend(pn)
+            post_hits.extend(ph)
 
             if scale == 0.5 and idx == 0:
                 for k in range(min(15, len(nf4_lps))):

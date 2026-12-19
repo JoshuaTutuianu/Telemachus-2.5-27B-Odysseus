@@ -12,14 +12,10 @@ from __future__ import annotations
 
 import argparse
 import contextlib
-import http.server
 import json
-import math
-import socketserver
 import statistics
 import subprocess
 import sys
-import threading
 import time
 from collections import defaultdict
 from pathlib import Path
@@ -27,7 +23,9 @@ from typing import Any
 
 import httpx
 
-sys.path.insert(0, "/home/josh/hillclimb/work/p1")
+_P1_DIR = Path(__file__).resolve().parent.parent / "p1"
+if str(_P1_DIR) not in sys.path:
+    sys.path.insert(0, str(_P1_DIR))
 import cook_t1_rollouts as cook  # noqa: E402
 
 LAPTOP_URL = "http://100.75.62.38:8080"
@@ -91,225 +89,6 @@ def restore_heretic() -> None:
     )
     time.sleep(2)
     subprocess.run(["ssh", "windows", "schtasks /run /tn BonsaiServer"], check=False, timeout=30)
-
-
-class LogprobProxyState:
-    def __init__(self, upstream: str, temperature: float) -> None:
-        self.upstream = upstream.rstrip("/")
-        self.temperature = temperature
-        self.lock = threading.Lock()
-        self.calls: list[dict[str, Any]] = []
-
-    def reset_calls(self) -> None:
-        with self.lock:
-            self.calls = []
-
-    def pop_calls(self) -> list[dict[str, Any]]:
-        with self.lock:
-            out = list(self.calls)
-            self.calls = []
-            return out
-
-    def append_call(self, rec: dict[str, Any]) -> None:
-        with self.lock:
-            self.calls.append(rec)
-
-
-def make_proxy_handler(state: LogprobProxyState):
-    class ProxyHandler(http.server.BaseHTTPRequestHandler):
-        protocol_version = "HTTP/1.1"
-
-        def log_message(self, fmt: str, *args: Any) -> None:
-            return
-
-        def _forward_simple(self, method: str) -> None:
-            length = int(self.headers.get("Content-Length", "0") or "0")
-            body = self.rfile.read(length) if length > 0 else None
-            url = f"{state.upstream}{self.path}"
-            headers = {
-                k: v for k, v in self.headers.items()
-                if k.lower() not in {"host", "content-length", "connection", "accept-encoding"}
-            }
-            with httpx.Client(timeout=60) as client:
-                r = client.request(method, url, content=body, headers=headers)
-            data = r.content
-            self.send_response(r.status_code)
-            for k, v in r.headers.items():
-                if k.lower() in {"content-length", "transfer-encoding", "connection", "content-encoding"}:
-                    continue
-                self.send_header(k, v)
-            self.send_header("Content-Length", str(len(data)))
-            self.send_header("Connection", "close")
-            self.end_headers()
-            self.wfile.write(data)
-
-        def do_GET(self) -> None:
-            self._forward_simple("GET")
-
-        def do_POST(self) -> None:
-            if not self.path.startswith("/v1/chat/completions"):
-                self._forward_simple("POST")
-                return
-
-            length = int(self.headers.get("Content-Length", "0") or "0")
-            raw_body = self.rfile.read(length) if length > 0 else b"{}"
-            payload = json.loads(raw_body.decode("utf-8"))
-
-            orig_stream = bool(payload.get("stream", False))
-            payload["temperature"] = state.temperature
-            payload["logprobs"] = True
-            payload["top_logprobs"] = 1
-            payload.pop("seed", None)
-
-            url = f"{state.upstream}{self.path}"
-            headers = {"Content-Type": "application/json", "Accept": "text/event-stream" if orig_stream else "application/json"}
-            t0 = time.monotonic()
-
-            if not orig_stream:
-                with httpx.Client(timeout=300) as client:
-                    r = client.post(url, json=payload, headers=headers)
-                resp_json = r.json()
-                tokens: list[dict[str, Any]] = []
-                choice = (resp_json.get("choices") or [{}])[0]
-                lp = choice.get("logprobs") or {}
-                for item in lp.get("content") or []:
-                    tokens.append({
-                        "id": int(item["id"]),
-                        "token": item.get("token", ""),
-                        "logprob": float(item["logprob"]),
-                    })
-                state.append_call({
-                    "elapsed_s": round(time.monotonic() - t0, 3),
-                    "request": {
-                        "model": payload.get("model"),
-                        "temperature": payload.get("temperature"),
-                        "max_tokens": payload.get("max_tokens"),
-                        "tools": payload.get("tools") or [],
-                        "messages": payload.get("messages") or [],
-                        "chat_template_kwargs": payload.get("chat_template_kwargs"),
-                    },
-                    "finish_reason": choice.get("finish_reason"),
-                    "assistant_message": choice.get("message"),
-                    "tokens": tokens,
-                    "usage": resp_json.get("usage"),
-                })
-                if "logprobs" in choice:
-                    choice["logprobs"] = None
-                out = json.dumps(resp_json).encode("utf-8")
-                self.send_response(r.status_code)
-                self.send_header("Content-Type", "application/json")
-                self.send_header("Content-Length", str(len(out)))
-                self.send_header("Connection", "close")
-                self.end_headers()
-                self.wfile.write(out)
-                return
-
-            # Streaming path
-            tokens = []
-            finish_reason = None
-            usage = None
-            content_parts: list[str] = []
-            reasoning_parts: list[str] = []
-            tool_calls_acc: dict[int, dict[str, Any]] = {}
-
-            try:
-                with httpx.Client(timeout=300) as client:
-                    with client.stream("POST", url, json=payload, headers=headers) as r:
-                        self.send_response(r.status_code)
-                        self.send_header("Content-Type", r.headers.get("content-type", "text/event-stream"))
-                        self.send_header("Cache-Control", "no-cache")
-                        self.send_header("Connection", "close")
-                        self.end_headers()
-                        for line in r.iter_lines():
-                            if not line:
-                                self.wfile.write(b"\n")
-                                self.wfile.flush()
-                                continue
-                            if line.startswith("data: "):
-                                data_str = line[6:]
-                                if data_str == "[DONE]":
-                                    self.wfile.write(b"data: [DONE]\n\n")
-                                    self.wfile.flush()
-                                    continue
-                                try:
-                                    ev = json.loads(data_str)
-                                except json.JSONDecodeError:
-                                    self.wfile.write((line + "\n").encode("utf-8"))
-                                    self.wfile.flush()
-                                    continue
-                                if ev.get("usage"):
-                                    usage = ev["usage"]
-                                choices = ev.get("choices") or []
-                                if choices:
-                                    c0 = choices[0]
-                                    if c0.get("finish_reason"):
-                                        finish_reason = c0["finish_reason"]
-                                    lp = c0.get("logprobs")
-                                    if isinstance(lp, dict) and lp.get("content"):
-                                        for item in lp["content"]:
-                                            tokens.append({
-                                                "id": int(item["id"]),
-                                                "token": item.get("token", ""),
-                                                "logprob": float(item["logprob"]),
-                                            })
-                                        c0["logprobs"] = None
-                                    delta = c0.get("delta") or {}
-                                    if isinstance(delta.get("content"), str):
-                                        content_parts.append(delta["content"])
-                                    if isinstance(delta.get("reasoning_content"), str):
-                                        reasoning_parts.append(delta["reasoning_content"])
-                                    for tc in delta.get("tool_calls") or []:
-                                        idx = int(tc.get("index", 0))
-                                        slot = tool_calls_acc.setdefault(
-                                            idx,
-                                            {"id": tc.get("id") or f"call_{idx}", "type": "function", "function": {"name": "", "arguments": ""}},
-                                        )
-                                        if tc.get("id"):
-                                            slot["id"] = tc["id"]
-                                        fn = tc.get("function") or {}
-                                        if fn.get("name"):
-                                            slot["function"]["name"] += fn["name"]
-                                        if fn.get("arguments"):
-                                            slot["function"]["arguments"] += fn["arguments"]
-                                out_line = "data: " + json.dumps(ev, separators=(",", ":")) + "\n"
-                                self.wfile.write(out_line.encode("utf-8"))
-                                self.wfile.flush()
-                            else:
-                                self.wfile.write((line + "\n").encode("utf-8"))
-                                self.wfile.flush()
-            except (BrokenPipeError, ConnectionResetError):
-                pass
-            finally:
-                assistant_msg: dict[str, Any] = {
-                    "role": "assistant",
-                    "content": "".join(content_parts),
-                }
-                if reasoning_parts:
-                    assistant_msg["reasoning_content"] = "".join(reasoning_parts)
-                if tool_calls_acc:
-                    assistant_msg["tool_calls"] = [tool_calls_acc[i] for i in sorted(tool_calls_acc)]
-                state.append_call({
-                    "elapsed_s": round(time.monotonic() - t0, 3),
-                    "request": {
-                        "model": payload.get("model"),
-                        "temperature": payload.get("temperature"),
-                        "max_tokens": payload.get("max_tokens"),
-                        "tools": payload.get("tools") or [],
-                        "messages": payload.get("messages") or [],
-                        "chat_template_kwargs": payload.get("chat_template_kwargs"),
-                    },
-                    "finish_reason": finish_reason,
-                    "assistant_message": assistant_msg,
-                    "tokens": tokens,
-                    "usage": usage,
-                })
-
-    return ProxyHandler
-
-
-class ThreadingHTTPServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
-    daemon_threads = True
-    allow_reuse_address = True
 
 
 def score_rollout(
@@ -463,8 +242,23 @@ def score_rollout(
             "flags": t_flags,
         })
 
+    # Penalize unexecuted turns if an earlier turn aborted/timed out
+    missing_turns = max(0, len(task["turns"]) - len(turn_results))
+    if missing_turns > 0:
+        reward -= 1.5 * missing_turns
+        for m_idx in range(len(turn_results), len(task["turns"])):
+            per_turn.append({
+                "turn": m_idx + 1,
+                "effective_calls": 0,
+                "max_calls": int(task["turns"][m_idx].get("max_tool_calls", 1)),
+                "tool_ok": False,
+                "arg_ok": False,
+                "turn_reward": -1.5,
+                "flags": ["unexecuted_turn"],
+            })
+
     # Episode completion bonus: +1.0 for clean strict 1-call pass, +0.5 for lenient verify_episode pass
-    passed_lenient = len(reasons) == 0 and len(turn_results) == len(task["turns"])
+    passed_lenient = len(reasons) == 0 and missing_turns == 0
     passed_strict = passed_lenient and extra_calls == 0 and exact_arg_turns == len(task["turns"]) and think_leaks == 0 and invented_ids == 0 and timeouts == 0
     if passed_strict:
         reward += 1.0

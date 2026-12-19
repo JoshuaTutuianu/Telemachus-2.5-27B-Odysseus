@@ -22,16 +22,25 @@ import time
 from pathlib import Path
 from typing import Any
 
-import torch
-import torch.nn.functional as F
-from peft import LoraConfig, get_peft_model
-from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig, get_cosine_schedule_with_warmup
+try:
+    import torch
+    import torch.nn.functional as F
+    from peft import LoraConfig, PeftModel, get_peft_model
+    from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig, get_cosine_schedule_with_warmup
+except ImportError:  # Allow importing pure-Python preprocessing helpers on CPU-only hosts
+    torch = None  # type: ignore[assignment]
+    F = None  # type: ignore[assignment]
+    LoraConfig = PeftModel = get_peft_model = None  # type: ignore[assignment]
+    AutoModelForCausalLM = AutoTokenizer = BitsAndBytesConfig = get_cosine_schedule_with_warmup = None  # type: ignore[assignment]
 
 TARGET_MODULES = ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]
 TURN_RE = re.compile(r"<\|im_start\|>(\w+)\n")
 
 
-class ChunkedLMHeadCE(torch.autograd.Function):
+_AutogradBase = torch.autograd.Function if torch is not None else object
+
+
+class ChunkedLMHeadCE(_AutogradBase):
     @staticmethod
     def forward(ctx, sel_h, sel_y, weight, chunk_size=512):
         n_valid = sel_y.numel()
@@ -120,13 +129,15 @@ def encode_assistant_only(
         spans.append((start, end))
 
     labels = [-100] * len(ids)
+    sp_idx = 0
+    n_spans = len(spans)
     for idx, (s, e) in enumerate(offsets):
         if s == e:
             continue
-        for sp_s, sp_e in spans:
-            if s >= sp_s and e <= sp_e:
-                labels[idx] = ids[idx]
-                break
+        while sp_idx < n_spans and spans[sp_idx][1] <= s:
+            sp_idx += 1
+        if sp_idx < n_spans and s >= spans[sp_idx][0] and e <= spans[sp_idx][1]:
+            labels[idx] = ids[idx]
 
     if len(ids) > max_seq_len:
         ids = ids[:max_seq_len]
@@ -134,11 +145,21 @@ def encode_assistant_only(
     return ids, labels
 
 
-def compute_sft_loss(model, ids: list[int], labels: list[int], ce_chunk: int) -> tuple[torch.Tensor, int]:
-    causal = model.base_model.model
-    ids_t = torch.tensor([ids], dtype=torch.long, device="cuda")
-    lab_t = torch.tensor([labels], dtype=torch.long, device="cuda")
-    with torch.amp.autocast("cuda", dtype=torch.bfloat16):
+def compute_sft_loss(
+    model,
+    ids: list[int],
+    labels: list[int],
+    ce_chunk: int,
+    device: torch.device | str | None = None,
+) -> tuple[torch.Tensor, int]:
+    causal = model.base_model.model if hasattr(model, "base_model") else model
+    if device is None:
+        device = next(causal.parameters()).device
+    device = torch.device(device)
+    ids_t = torch.tensor([ids], dtype=torch.long, device=device)
+    lab_t = torch.tensor([labels], dtype=torch.long, device=device)
+    use_amp = device.type == "cuda"
+    with torch.amp.autocast("cuda", dtype=torch.bfloat16, enabled=use_amp):
         hidden = causal.model(input_ids=ids_t, use_cache=False).last_hidden_state
         shift_h = hidden[:, :-1, :].reshape(-1, hidden.size(-1))
         shift_y = lab_t[:, 1:].reshape(-1)
@@ -151,15 +172,15 @@ def compute_sft_loss(model, ids: list[int], labels: list[int], ce_chunk: int) ->
     return mean_nll, int(sel_y.numel())
 
 
-@torch.no_grad()
 def evaluate_split(model, encoded: list[tuple[list[int], list[int]]], ce_chunk: int) -> dict[str, Any]:
     model.eval()
     tot_nll = 0.0
     tot_tok = 0
-    for ids, labels in encoded:
-        nll, n = compute_sft_loss(model, ids, labels, ce_chunk)
-        tot_nll += float(nll.item()) * n
-        tot_tok += n
+    with torch.no_grad():
+        for ids, labels in encoded:
+            nll, n = compute_sft_loss(model, ids, labels, ce_chunk)
+            tot_nll += float(nll.item()) * n
+            tot_tok += n
     model.train()
     return {
         "val_loss": round(tot_nll / max(1, tot_tok), 5),
@@ -191,6 +212,8 @@ def main() -> None:
     parser.add_argument("--precision", choices=["auto", "bf16", "nf4"], default="auto")
     parser.add_argument("--eval-every-opt-steps", type=int, default=20)
     parser.add_argument("--max-train-records", type=int, default=0)
+    parser.add_argument("--init-adapter", type=Path, default=None, help="Warm-start from an existing PEFT adapter dir")
+    parser.add_argument("--save-best", action="store_true", help="Save best validation checkpoint to best_peft/")
     args = parser.parse_args()
 
     random.seed(args.seed)
@@ -273,15 +296,19 @@ def main() -> None:
     model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
     torch.cuda.empty_cache()
 
-    lora_cfg = LoraConfig(
-        r=args.lora_r,
-        lora_alpha=args.lora_alpha,
-        lora_dropout=args.lora_dropout,
-        bias="none",
-        task_type="CAUSAL_LM",
-        target_modules=TARGET_MODULES,
-    )
-    model = get_peft_model(model, lora_cfg)
+    if args.init_adapter is not None:
+        model = PeftModel.from_pretrained(model, str(args.init_adapter), is_trainable=True)
+        print(f"[{args.tag}] warm-started PEFT adapter from {args.init_adapter}", flush=True)
+    else:
+        lora_cfg = LoraConfig(
+            r=args.lora_r,
+            lora_alpha=args.lora_alpha,
+            lora_dropout=args.lora_dropout,
+            bias="none",
+            task_type="CAUSAL_LM",
+            target_modules=TARGET_MODULES,
+        )
+        model = get_peft_model(model, lora_cfg)
     model.print_trainable_parameters()
     print(f"[{args.tag}] model loaded in {time.perf_counter() - t_load:.1f}s, alloc={torch.cuda.memory_allocated()/1e9:.2f} GB", flush=True)
 
@@ -332,19 +359,27 @@ def main() -> None:
 
     with log_path.open("w", encoding="utf-8") as log_f:
         log_f.write(json.dumps({"opt_step": 0, "event": "eval", **val0}) + "\n")
+        total_len = len(order)
         for idx, (ids, labels) in enumerate(order, 1):
+            batch_start = ((idx - 1) // args.grad_accum) * args.grad_accum
+            batch_size = min(args.grad_accum, total_len - batch_start)
             loss, n_sup = compute_sft_loss(model, ids, labels, args.ce_chunk)
-            scaled = loss / args.grad_accum
-            scaled.backward()
-            accum_loss += float(loss.item())
-            accum_count += 1
+            if n_sup > 0:
+                scaled = loss / batch_size
+                scaled.backward()
+                accum_loss += float(loss.item())
+                accum_count += 1
             total_tokens_seen += len(ids)
 
-            if idx % args.grad_accum == 0 or idx == len(order):
-                grad_norm = float(torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0))
-                optimizer.step()
-                scheduler.step()
-                optimizer.zero_grad(set_to_none=True)
+            if idx % args.grad_accum == 0 or idx == total_len:
+                if accum_count > 0:
+                    grad_norm = float(torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0))
+                    optimizer.step()
+                    scheduler.step()
+                    optimizer.zero_grad(set_to_none=True)
+                else:
+                    grad_norm = 0.0
+                    scheduler.step()
                 opt_step += 1
                 avg_loss = accum_loss / max(1, accum_count)
                 accum_loss = 0.0
@@ -377,6 +412,11 @@ def main() -> None:
                     if ev["val_loss"] < best_val:
                         best_val = ev["val_loss"]
                         best_step = opt_step
+                        if args.save_best:
+                            best_dir = args.out_dir / "best_peft"
+                            best_dir.mkdir(parents=True, exist_ok=True)
+                            model.save_pretrained(str(best_dir))
+                            tokenizer.save_pretrained(str(best_dir))
 
     peft_dir = args.out_dir / "peft"
     peft_dir.mkdir(parents=True, exist_ok=True)
