@@ -65,7 +65,7 @@ def evaluate_arm(
     enable_thinking: bool,
 ) -> dict[str, Any]:
     model.eval()
-    causal = model.base_model.model if hasattr(model, "base_model") else model
+    causal = model.get_base_model() if hasattr(model, "peft_config") else model
 
     # 1. Held-out test NLL
     causal.config.use_cache = False

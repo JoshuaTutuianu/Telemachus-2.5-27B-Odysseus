@@ -136,7 +136,7 @@ def compute_completion_lp_sum(
     device: torch.device | str | None = None,
 ) -> tuple[torch.Tensor, int]:
     """Compute differentiable sum of log P(completion | prompt) using ChunkedLMHeadLogProbSum."""
-    causal = model.base_model.model if hasattr(model, "base_model") else model
+    causal = model.get_base_model() if hasattr(model, "peft_config") else model
     if device is None:
         device = next(causal.parameters()).device
     device = torch.device(device)

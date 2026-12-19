@@ -107,7 +107,7 @@ def compute_completion_logprobs(
             return [], []
         comp_ids = comp_ids[:keep_comp]
 
-    causal = model.base_model.model if hasattr(model, "base_model") else model
+    causal = model.get_base_model() if hasattr(model, "peft_config") else model
     if device is None:
         device = next(causal.parameters()).device
     device = torch.device(device)

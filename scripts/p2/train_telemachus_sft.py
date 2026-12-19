@@ -152,7 +152,7 @@ def compute_sft_loss(
     ce_chunk: int,
     device: torch.device | str | None = None,
 ) -> tuple[torch.Tensor, int]:
-    causal = model.base_model.model if hasattr(model, "base_model") else model
+    causal = model.get_base_model() if hasattr(model, "peft_config") else model
     if device is None:
         device = next(causal.parameters()).device
     device = torch.device(device)

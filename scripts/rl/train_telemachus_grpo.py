@@ -97,7 +97,7 @@ def compute_token_logprobs_differentiable(
     device: torch.device | str | None = None,
 ) -> torch.Tensor:
     """Compute differentiable per-token log P(comp[i] | prefix) of shape [c_len]."""
-    causal = model.base_model.model if hasattr(model, "base_model") else model
+    causal = model.get_base_model() if hasattr(model, "peft_config") else model
     if device is None:
         device = next(causal.parameters()).device
     device = torch.device(device)
