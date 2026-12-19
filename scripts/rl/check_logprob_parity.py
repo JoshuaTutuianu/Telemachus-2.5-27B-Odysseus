@@ -109,7 +109,7 @@ def compute_completion_logprobs(
 
     causal = model.get_base_model() if hasattr(model, "peft_config") else model
     if device is None:
-        device = next(causal.parameters()).device
+        device = causal.lm_head.weight.device
     device = torch.device(device)
     full_ids = prompt_ids + comp_ids
     ids_t = torch.tensor([full_ids], dtype=torch.long, device=device)

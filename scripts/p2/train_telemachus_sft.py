@@ -154,7 +154,7 @@ def compute_sft_loss(
 ) -> tuple[torch.Tensor, int]:
     causal = model.get_base_model() if hasattr(model, "peft_config") else model
     if device is None:
-        device = next(causal.parameters()).device
+        device = causal.lm_head.weight.device
     device = torch.device(device)
     ids_t = torch.tensor([ids], dtype=torch.long, device=device)
     lab_t = torch.tensor([labels], dtype=torch.long, device=device)

@@ -138,7 +138,7 @@ def compute_completion_lp_sum(
     """Compute differentiable sum of log P(completion | prompt) using ChunkedLMHeadLogProbSum."""
     causal = model.get_base_model() if hasattr(model, "peft_config") else model
     if device is None:
-        device = next(causal.parameters()).device
+        device = causal.lm_head.weight.device
     device = torch.device(device)
     c_len = len(full_ids) - prompt_len
     if prompt_len < 1 or c_len < 1:
