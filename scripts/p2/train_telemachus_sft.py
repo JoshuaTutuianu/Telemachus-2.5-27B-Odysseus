@@ -82,10 +82,11 @@ def normalize_messages_for_template(messages: list[dict[str, Any]]) -> list[dict
                 if isinstance(args, str):
                     try:
                         parsed = json.loads(args)
-                        if isinstance(parsed, dict):
-                            fn["arguments"] = parsed
+                        fn["arguments"] = parsed if isinstance(parsed, dict) else {}
                     except Exception:
-                        pass
+                        fn["arguments"] = {}
+                elif not isinstance(args, dict):
+                    fn["arguments"] = {}
                 tc_copy["function"] = fn
                 tcs.append(tc_copy)
             entry["tool_calls"] = tcs

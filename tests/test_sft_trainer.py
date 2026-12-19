@@ -72,6 +72,10 @@ def test_normalize_messages_converts_mid_system_and_parses_tool_args() -> None:
     assert out[3]["tool_calls"][0]["function"]["arguments"] == {"action": "list"}
     assert out[4]["tool_call_id"] == "1"
 
+    # Malformed string arguments must coerce to {} so Jinja `| items` never crashes
+    bad = [{"role": "assistant", "content": "", "tool_calls": [{"id": "2", "type": "function", "function": {"name": "x", "arguments": "{broken"}}]}]
+    assert sft.normalize_messages_for_template(bad)[0]["tool_calls"][0]["function"]["arguments"] == {}
+
 
 def test_encode_assistant_only_masks_non_assistant_tokens() -> None:
     tok = FakeCharTokenizer()
