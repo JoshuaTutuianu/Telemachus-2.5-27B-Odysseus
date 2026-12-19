@@ -1,0 +1,22 @@
+{
+  "c7_unstripped_s050": {
+    "adapter": "/content/out/c7_unstripped_sft/peft",
+    "scale": 0.5,
+    "test_loss": 1.10653,
+    "test_loss_tokens": 9340,
+    "points_evaluated": 41,
+    "tool_points": 19,
+    "notool_points": 22,
+    "overall_pass_rate": 0.8293,
+    "overall_mean_reward": 1.747,
+    "tool_pass_rate": 0.8947,
+    "tool_name_acc": 0.9474,
+    "tool_schema_acc": 0.9474,
+    "tool_action_acc": 0.8947,
+    "tool_arg_f1": 0.7807,
+    "tool_single_call_acc": 0.9474,
+    "notool_pass_rate": 0.7727,
+    "think_leaks": 0,
+    "eval_seconds": 800.8
+  }
+}

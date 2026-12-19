@@ -84,5 +84,34 @@
   - Verified locally that `raw_verified_episodes.jsonl` contains unstripped per-turn `model_request_snapshots`: extracting per-turn snapshots grows clean training data to **`460` records / `317` real `tool_calls` messages** (`+28.9%` more real tool calls vs `c5`'s `246`, zero test overlap).
 - **Next:** Collect Colab L4 `ce_chunk` profile + thinking-on (`--enable-thinking`) eval (`PIPE_PID=106859`), then train **Experiment 3 (`c7_unstripped_sft`)** on the 460-record unstripped per-turn corpus with `--mask-stripped-history --save-best` and evaluate head-to-head.
 
+---
+
+## Cycle 5: Unstripped Per-Turn SFT (`c7_unstripped_sft`), Verified GGUF Downloads, VM Teardown & Final Handoff
+- **Timestamp:** `2026-12-20T00:16:00+02:00` (elapsed: `10h 08m`)
+- **Colab GPU / CU:** NVIDIA L4 23.7 GB (`tele-sprint` **stopped**, `0 active assignments`, `0.00 CU/hr`), **`125.31 CU` remaining** (`26.22 CU` total spent across the entire 10-hour sprint)
+- **Commits:** `c8b81fc`, `13d23d9`, `5570882`, plus final Cycle 5 wrap-up commit
+- **Experiment 3 (`c7_unstripped_sft` — 460 unstripped per-turn records + `--mask-stripped-history --save-best`):**
+  - Config: `r=8, alpha=16, dropout=0.05, lr=1e-5, 1 epoch, seed=1337, max_seq_len=5632`, NF4 on L4.
+  - Corpus stats: `263` kept train records (`42,390` clean supervised tokens, `+34.0%` vs `c6_clean_sft`, `288` stripped turns masked out), `35` val records (`6,390` tokens).
+  - Training metrics (`artifacts/sprint/c7_unstripped_sft_summary.json`): `66` opt steps, `val_loss: 0.40113 -> 0.36585` (best at step 66), `avg_tok_per_s=195.7`, `peak_vram_gb=21.77 GB`, `elapsed_s=5282.9` (`88.0m`, `~4.0 CU`).
+  - Exported & verified F16 GGUF: `telemachus-27b-c7-unstripped-sft-f16.gguf` (`79.73 MB`, `512/512` tensor shapes match `Ternary-Bonsai-2.5-27B-PTQ1_0.gguf`, saved locally at `/home/josh/hillclimb/runs/sprint/telemachus-27b-c7-unstripped-sft-f16.gguf`).
+- **Final 5-Arm Held-Out Comparison (`telemachus-sft-test.jsonl`, 41 clean test points, `enable_thinking=False`, greedy):**
+
+| Arm | Scale | Test Loss (9,340 toks) | Overall Pass (41) | Tool Pass (19) | Tool Arg F1 | No-Tool Pass (22) | Think Leaks |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `stock` | `0.0` | `1.12297` | `82.93%` (34/41) | `89.47%` (17/19) | `0.7807` | `77.27%` (17/22) | `0` |
+| `c5_v2_r8_ep1_s1337` | `0.5` | **`1.10600`** | `82.93%` (34/41) | `89.47%` (17/19) | `0.7807` | `77.27%` (17/22) | `0` |
+| `grpo_c5_v1` (Dr.GRPO, `0.5` baked) | `1.0` | `1.10667` | `82.93%` (34/41) | `89.47%` (17/19) | `0.7807` | `77.27%` (17/22) | `0` |
+| `c6_clean_sft` (masked only, 206 eps) | `0.5` | `1.11197` | `80.49%` (33/41) | `84.21%` (16/19) | `0.7368` | `77.27%` (17/22) | `0` |
+| `c7_unstripped_sft` (per-turn + masked, 263 eps) | `0.5` | `1.10653` | `82.93%` (34/41) | `89.47%` (17/19) | `0.7807` | `77.27%` (17/22) | `0` |
+
+- **Downloaded Verified GGUF Adapters (local, outside git):**
+  - `/home/josh/hillclimb/runs/sprint/telemachus-27b-c7-unstripped-sft-f16.gguf` (79.7 MB, 512/512 tensors verified)
+  - `/home/josh/hillclimb/runs/sprint/telemachus-27b-grpo-c5-v1-f16.gguf` (79.7 MB, 512/512 tensors verified)
+- **What to try next (handoff):**
+  1. Run live Odysseus P3 evaluation (`eval_ajax_basic_tools`, `eval_odysseus_tool_use`, `eval_odysseus_crud` under deployment `--reasoning-effort medium`) on `telemachus-27b-c7-unstripped-sft-f16.gguf` (`@ 0.50` and `0.65`) and `telemachus-27b-grpo-c5-v1-f16.gguf` (`@ 1.00`) to measure multi-turn CRUD exact-arg and tool-call-count gains in real thinking-on deployment mode.
+  2. If `c7_unstripped_sft` beats `c5` on live CRUD, run a seed-42 repeat + higher-LR (`lr=8e-6`, `max_steps=80`, `--enable-thinking`) hard-curriculum On-Policy Dr.GRPO pass on top of `c7_unstripped_sft` (filtering out saturated 4/4 prompts beforehand).
+
+
 
 
