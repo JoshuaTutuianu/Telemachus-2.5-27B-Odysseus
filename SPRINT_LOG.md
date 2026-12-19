@@ -65,4 +65,24 @@
 - **Tooling added:** `scripts/rl/profile_colab_step.py` for Colab GPU chunked-CE throughput/VRAM profiling.
 - **Next:** Wait for `c6_clean_sft` (~50m), export to verified F16 GGUF, run head-to-head held-out benchmark (`stock` vs `c5@0.5` vs `grpo_c5_v1@1.0` vs `c6_clean_sft@0.5` in both thinking-off and thinking-on modes), run Colab GPU profiling, and invoke Opus 5.5 Checkpoint #2.
 
+---
+
+## Cycle 4: Clean-History SFT (`c6_clean_sft`), 4-Arm Head-to-Head Eval, Opus 5.5 #2 Quota Note & Unstripped Per-Turn Corpus
+- **Timestamp:** `2026-12-19T21:42:00+02:00` (elapsed: ~7h 34m)
+- **Colab GPU / CU:** NVIDIA L4 23.7 GB (`tele-sprint`, `2.73 CU/hr`), `132.59 CU` remaining
+- **Commits:** `211d915`, `48a6f13`
+- **Experiment 2 (`c6_clean_sft` — `--mask-stripped-history --save-best`):**
+  - Completed 52 opt steps (`206` train / `31` val records, `195` stripped turns masked), `val_loss: 0.35654 -> 0.32221` (best step 50), `192.4 tok/s`, `21.77 GB` peak VRAM, `67.4m` (`~3.07 CU`). Exported verified F16 GGUF (`79.73 MB`, `512/512` shapes match).
+- **4-Arm Head-to-Head Held-Out Benchmark (`artifacts/sprint/eval_head2head_v1.json`, 41 clean test points, `enable_thinking=False`, greedy):**
+  - `stock (0.0)`: `test_loss=1.12297`, overall `82.93%` (`34/41`), tool `89.47%` (`17/19`), `arg_f1=0.7807`, no-tool `77.27%` (`17/22`), `0` leaks.
+  - `c5 @ 0.50`: `test_loss=1.10600`, overall `82.93%`, tool `89.47%`, `arg_f1=0.7807`, no-tool `77.27%`, `0` leaks.
+  - `grpo_c5_v1 (1.0, 0.5 baked)`: `test_loss=1.10667`, overall `82.93%`, tool `89.47%`, `arg_f1=0.7807`, no-tool `77.27%`, `0` leaks (10 conservative updates at `lr=3e-6`, `k3_kl<=0.0004` preserved behavior without moving greedy argmax).
+  - `c6_clean_sft @ 0.50`: `test_loss=1.11197`, overall `80.49%` (`33/41`), tool `84.21%` (`16/19`), `arg_f1=0.7368`, no-tool `77.27%`, `0` leaks (**honest negative result**: masking stripped turns without recovering Turn 0/1 snapshots shrunk the corpus by 31%, `299 -> 206`).
+- **Claude Opus 5.5 Verification Checkpoint #2:**
+  - Attempted via `claude-opus-5-5-high --mode=plan`; hit `HTTP 429 RESOURCE_EXHAUSTED` (5-hour third-party limit; resets in `1h 19m` at ~`22:56 EET`). Continuing with Gemini 4 Neon per sprint rules and will run final Opus 5.5 review after quota resets.
+- **Root-cause fix implemented (`build_per_turn_unstripped_records` in `scripts/p1/build_sft_corpus.py`):**
+  - Verified locally that `raw_verified_episodes.jsonl` contains unstripped per-turn `model_request_snapshots`: extracting per-turn snapshots grows clean training data to **`460` records / `317` real `tool_calls` messages** (`+28.9%` more real tool calls vs `c5`'s `246`, zero test overlap).
+- **Next:** Collect Colab L4 `ce_chunk` profile + thinking-on (`--enable-thinking`) eval (`PIPE_PID=106859`), then train **Experiment 3 (`c7_unstripped_sft`)** on the 460-record unstripped per-turn corpus with `--mask-stripped-history --save-best` and evaluate head-to-head.
+
+
 

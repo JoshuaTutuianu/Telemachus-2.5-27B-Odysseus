@@ -79,7 +79,10 @@ def build_training_messages(episode: dict[str, Any]) -> tuple[list[dict[str, Any
     last_turn = turns[-1]
     last_snaps = last_turn.get("model_request_snapshots") or []
     base_messages = last_snaps[-1].get("messages") if last_snaps else first_snap.get("messages") or []
+    return _clean_turn_messages(base_messages, str(last_turn.get("final_response") or "")), tools
 
+
+def _clean_turn_messages(base_messages: list[dict[str, Any]], final_response: str) -> list[dict[str, Any]]:
     clean_messages: list[dict[str, Any]] = []
     for m in base_messages:
         role = m.get("role")
@@ -94,12 +97,31 @@ def build_training_messages(episode: dict[str, Any]) -> tuple[list[dict[str, Any
             entry["name"] = str(m["name"])
         clean_messages.append(entry)
 
-    final_ans = sanitize_text(str(last_turn.get("final_response") or "")).strip()
+    final_ans = sanitize_text(final_response).strip()
     if final_ans:
         if not clean_messages or clean_messages[-1].get("role") != "assistant" or clean_messages[-1].get("content") != final_ans:
             clean_messages.append({"role": "assistant", "content": final_ans})
+    return clean_messages
 
-    return clean_messages, tools
+
+def build_per_turn_unstripped_records(episode: dict[str, Any]) -> list[tuple[int, list[dict[str, Any]], list[dict[str, Any]]]]:
+    """Extract one clean record per turn using each turn's own last model_request_snapshot.
+
+    Recovers Turn 0..N-2 tool_calls that Odysseus strips from subsequent turns' history.
+    Returns list of (turn_idx, messages, tools).
+    """
+    out: list[tuple[int, list[dict[str, Any]], list[dict[str, Any]]]] = []
+    turns = episode.get("turns") or []
+    for t_idx, turn in enumerate(turns):
+        snaps = turn.get("model_request_snapshots") or []
+        if not snaps:
+            continue
+        last_snap = snaps[-1]
+        tools = sanitize_obj(last_snap.get("tools") or [])
+        msgs = _clean_turn_messages(last_snap.get("messages") or [], str(turn.get("final_response") or ""))
+        if msgs and any(m["role"] == "assistant" for m in msgs):
+            out.append((t_idx, msgs, tools))
+    return out
 
 
 def approx_tokens(messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> int:

@@ -73,6 +73,50 @@ def test_build_training_messages_empty_snapshots() -> None:
     assert msgs == [] and tools == []
 
 
+def test_build_per_turn_unstripped_records_recovers_earlier_tool_calls() -> None:
+    ep = {
+        "turns": [
+            {
+                "prompt": "Create event",
+                "final_response": "Created.",
+                "model_request_snapshots": [
+                    {
+                        "tools": [{"type": "function", "function": {"name": "manage_calendar"}}],
+                        "messages": [
+                            {"role": "system", "content": "Sys"},
+                            {"role": "user", "content": "Create event"},
+                            {"role": "assistant", "content": "", "tool_calls": [{"id": "c1", "type": "function", "function": {"name": "manage_calendar", "arguments": {"action": "create_event"}}}]},
+                            {"role": "tool", "tool_call_id": "c1", "name": "manage_calendar", "content": "ok"},
+                        ],
+                    }
+                ],
+            },
+            {
+                "prompt": "Delete event",
+                "final_response": "Deleted.",
+                "model_request_snapshots": [
+                    {
+                        "tools": [{"type": "function", "function": {"name": "manage_calendar"}}],
+                        "messages": [
+                            {"role": "system", "content": "Sys"},
+                            {"role": "user", "content": "Create event"},
+                            {"role": "assistant", "content": "Created."},
+                            {"role": "user", "content": "Delete event"},
+                            {"role": "assistant", "content": "", "tool_calls": [{"id": "c2", "type": "function", "function": {"name": "manage_calendar", "arguments": {"action": "delete_event"}}}]},
+                            {"role": "tool", "tool_call_id": "c2", "name": "manage_calendar", "content": "ok"},
+                        ],
+                    }
+                ],
+            },
+        ]
+    }
+    recs = bsc.build_per_turn_unstripped_records(ep)
+    assert len(recs) == 2
+    # Turn 0 record recovers the Turn 0 tool call that was stripped in Turn 1!
+    assert any(m.get("tool_calls") for m in recs[0][1])
+    assert any(m.get("tool_calls") for m in recs[1][1])
+
+
 def test_stratified_split_zero_overlap_and_small_families() -> None:
     examples = []
     # 20 items in calendar, 2 items in tiny_fam, 5 items in medium_fam
