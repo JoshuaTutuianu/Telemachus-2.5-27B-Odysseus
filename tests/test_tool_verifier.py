@@ -44,13 +44,13 @@ def test_parse_json_and_xml_tool_calls() -> None:
 
 
 def test_strip_thinking_blocks_detects_leaks() -> None:
-    vis, leak = tv.strip_thinking_blocks("<think>hidden</think>Hello world.")
+    vis, leak = tv.strip_thinking_blocks("<think>hidden</think>Hello world.<|im_end|>")
     assert vis == "Hello world." and not leak
 
     vis2, leak2 = tv.strip_thinking_blocks("<think>unclosed reasoning")
     assert leak2 is True
 
-    vis3, leak3 = tv.strip_thinking_blocks("Done.<|im_end|>")
+    vis3, leak3 = tv.strip_thinking_blocks("Done.<|im_end|>Extra leaked text")
     assert leak3 is True
 
 

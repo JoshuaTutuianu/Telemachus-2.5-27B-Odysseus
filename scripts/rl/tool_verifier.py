@@ -21,12 +21,14 @@ LEAK_RE = re.compile(r"<think>|</think>|\|end|<\|im_start\|>|<\|im_end\|>")
 
 
 def strip_thinking_blocks(text: str) -> tuple[str, bool]:
-    """Strip well-formed <think>...</think> blocks and return (visible_text, had_leak).
+    """Strip well-formed <think>...</think> blocks and normal trailing EOS tokens.
 
-    A leak occurs if an unclosed <think>, stray </think>, or raw ChatML control token
-    remains in the visible output after stripping balanced thinking blocks.
+    A leak occurs if an unclosed <think>, stray </think>, or mid-stream ChatML control
+    token remains in the visible output after stripping balanced thinking blocks and
+    normal trailing `<|im_end|>` / `<|endoftext|>` stop tokens.
     """
-    visible = THINK_BLOCK_RE.sub("", text).strip()
+    cleaned = re.sub(r"(?:\s*(?:<\|im_end\|>|<\|endoftext\|>))+\s*$", "", text)
+    visible = THINK_BLOCK_RE.sub("", cleaned).strip()
     had_leak = bool(LEAK_RE.search(visible))
     return visible, had_leak
 

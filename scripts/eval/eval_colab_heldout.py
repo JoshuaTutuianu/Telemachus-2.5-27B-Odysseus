@@ -63,6 +63,7 @@ def evaluate_arm(
     max_seq_len: int,
     max_new_tokens: int,
     enable_thinking: bool,
+    details_out: Path | None = None,
 ) -> dict[str, Any]:
     model.eval()
     causal = model.get_base_model() if hasattr(model, "peft_config") else model
@@ -104,6 +105,7 @@ def evaluate_arm(
             "point_id": pt["point_id"],
             "family": pt["family"],
             "is_no_tool": sc["is_no_tool"],
+            "completion_preview": comp_txt[:300],
             **sc,
         })
         if len(records) % 10 == 0 or pt_idx == len(test_points):
@@ -112,6 +114,13 @@ def evaluate_arm(
                 f"pass={sum(1 for r in records if r['passed'])}/{len(records)}",
                 flush=True,
             )
+
+    if details_out is not None:
+        details_out.parent.mkdir(parents=True, exist_ok=True)
+        details_out.write_text(
+            "\n".join(json.dumps(r, ensure_ascii=False) for r in records) + "\n",
+            encoding="utf-8",
+        )
 
     elapsed = round(time.perf_counter() - t0, 1)
     tool_recs = [r for r in records if not r["is_no_tool"]]
@@ -196,8 +205,9 @@ def main() -> None:
         name, peft_path, scale_str = spec.split("|", 2)
         scale = float(scale_str)
         print(f"\n[eval-colab] === ARM: {name} (adapter={peft_path}, scale={scale}) ===", flush=True)
+        details_path = args.out_json.parent / f"{args.out_json.stem}_{name}_details.jsonl"
         if peft_path.upper() == "NONE" or scale == 0.0:
-            res = evaluate_arm(base, tokenizer, test_points, test_episodes, args.max_seq_len, args.max_new_tokens, args.enable_thinking)
+            res = evaluate_arm(base, tokenizer, test_points, test_episodes, args.max_seq_len, args.max_new_tokens, args.enable_thinking, details_out=details_path)
         else:
             model = PeftModel.from_pretrained(base, peft_path, is_trainable=False)
             base_scalings: dict[str, float] = {}
@@ -205,7 +215,7 @@ def main() -> None:
                 if hasattr(mod, "scaling") and isinstance(mod.scaling, dict) and mod.scaling:
                     base_scalings[mname] = float(next(iter(mod.scaling.values())))
             set_lora_scale(model, base_scalings, scale)
-            res = evaluate_arm(model, tokenizer, test_points, test_episodes, args.max_seq_len, args.max_new_tokens, args.enable_thinking)
+            res = evaluate_arm(model, tokenizer, test_points, test_episodes, args.max_seq_len, args.max_new_tokens, args.enable_thinking, details_out=details_path)
             base = model.unload()
             del model
             gc.collect()
