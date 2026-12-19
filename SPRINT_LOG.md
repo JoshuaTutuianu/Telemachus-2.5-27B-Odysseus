@@ -49,3 +49,20 @@
   - **Actions taken immediately:** Stopped unfixed `dpo_r2` early (0 steps wasted), fixed all 6 code/math bugs (baked `--init-scale 0.5` + disabled `lora_dropout`, wrapper-aware stripped-turn filter, schema-aware string coercion, content-hashed ref cache + prefix LCP guard, exact `c5@0.5` CPU-swap KL anchor + fixed-denominator Dr.GRPO, and `--mask-stripped-history` in SFT trainer), and added regression tests for all fixes.
 - **Next:** Run Experiment 1 (`grpo_c5_v1`, true on-policy Dr.GRPO anchored to `c5@0.5`), followed by Experiment 2 (`c6_clean_sft` with `--mask-stripped-history`), then head-to-head held-out evaluation (both thinking-off and thinking-on) and GGUF export.
 
+---
+
+## Cycle 3: True On-Policy Dr.GRPO (`grpo_c5_v1`) & Launching Clean-History SFT (`c6_clean_sft`)
+- **Timestamp:** `2026-12-19T19:17:00+02:00` (elapsed: ~5h 09m)
+- **Colab GPU / CU:** NVIDIA L4 23.7 GB (`tele-sprint`, `2.73 CU/hr`), `~139.0 CU` remaining
+- **Commits:** `4048eac`, `f28df88`
+- **Experiment 1 (`grpo_c5_v1` — True On-Policy Dr.GRPO on Colab L4):**
+  - Config: warm-started from `c5` with `--init-scale 0.5`, `lora_dropout=0.0`, exact `c5@0.5` CPU-swap KL anchor (`kl_beta=0.04`), length-unbiased Dr.GRPO (`norm_denom=160`), `G=4` micro-batched at `gen_batch_size=2`, `lr=3e-6`, `temperature=0.7`, `40` steps.
+  - Metrics (`artifacts/sprint/grpo_c5_v1_summary.json`): `updates_applied=10`, `zero_var_skipped=30`, `elapsed_s=2870.8` (`47.8m`, `~2.18 CU`), `peak_vram_gb=20.99 GB` (down from 22.7 GB OOM via micro-batching), `clip_frac=0.0`, `k3_kl <= 0.0004` throughout.
+  - Exported & verified F16 GGUF: `telemachus-27b-grpo-c5-v1-f16.gguf` (`79.73 MB`, `512/512` tensor shapes match `Ternary-Bonsai-2.5-27B-PTQ1_0.gguf`).
+- **Experiment 2 (`c6_clean_sft` — Clean-History SFT with `--mask-stripped-history --save-best`):**
+  - Launched on Colab L4 (PID `71354`, same `r=8, alpha=16, lr=1e-5, seed=1337` as `c5`).
+  - Masked out `195` stripped historical turns in train (`206` clean episodes, `31,629` supervised tokens) and `19` in val (`31` episodes, `5,184` supervised tokens).
+- **Tooling added:** `scripts/rl/profile_colab_step.py` for Colab GPU chunked-CE throughput/VRAM profiling.
+- **Next:** Wait for `c6_clean_sft` (~50m), export to verified F16 GGUF, run head-to-head held-out benchmark (`stock` vs `c5@0.5` vs `grpo_c5_v1@1.0` vs `c6_clean_sft@0.5` in both thinking-off and thinking-on modes), run Colab GPU profiling, and invoke Opus 5.5 Checkpoint #2.
+
+

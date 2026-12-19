@@ -1,0 +1,40 @@
+{"step": 1, "updates": 1, "point_id": "tele_memory_0049__m7", "family": "memory", "mean_reward": -0.125, "std_reward": 1.9486, "pass_rate": 0.25, "loss": -0.08262, "k3_kl": 0.0, "clip_frac": 0.0, "grad_norm": 0.1696, "gen_s": 40.92, "bwd_s": 59.4, "peak_vram_gb": 20.26}
+{"step": 2, "point_id": "tele_switching_v2_0006__m8", "family": "switching", "skipped_zero_var": true, "mean_reward": 2.75, "std_reward": 0.0, "pass_rate": 1.0, "gen_s": 36.9}
+{"step": 3, "point_id": "tele_notes_0041__m6", "family": "notes", "skipped_zero_var": true, "mean_reward": 3.25, "std_reward": 0.0, "pass_rate": 1.0, "gen_s": 40.51}
+{"step": 4, "updates": 2, "point_id": "tele_search_browser_0092__m7", "family": "search_browser", "mean_reward": 2.0312, "std_reward": 0.4539, "pass_rate": 1.0, "loss": -0.00615, "k3_kl": 9e-05, "clip_frac": 0.0, "grad_norm": 0.0202, "gen_s": 39.6, "bwd_s": 62.85, "peak_vram_gb": 20.74}
+{"step": 5, "point_id": "tele_memory_0017__m6", "family": "memory", "skipped_zero_var": true, "mean_reward": 3.25, "std_reward": 0.0, "pass_rate": 1.0, "gen_s": 39.93}
+{"step": 6, "point_id": "tele_search_browser_0102__m9", "family": "search_browser", "skipped_zero_var": true, "mean_reward": 1.5, "std_reward": 0.0, "pass_rate": 1.0, "gen_s": 51.68}
+{"step": 7, "point_id": "tele_research_0006__m9", "family": "research", "skipped_zero_var": true, "mean_reward": 3.25, "std_reward": 0.0, "pass_rate": 1.0, "gen_s": 35.45}
+{"step": 8, "updates": 3, "point_id": "tele_notes_0057__m11", "family": "notes", "mean_reward": 2.6072, "std_reward": 0.3093, "pass_rate": 1.0, "loss": 0.00084, "k3_kl": 1e-05, "clip_frac": 0.0, "grad_norm": 0.0134, "gen_s": 70.15, "bwd_s": 75.38, "peak_vram_gb": 20.94}
+{"step": 9, "updates": 4, "point_id": "tele_tasks_0032__m6", "family": "tasks", "mean_reward": 3.0625, "std_reward": 0.3248, "pass_rate": 1.0, "loss": 0.00967, "k3_kl": 0.0, "clip_frac": 0.0, "grad_norm": 0.0198, "gen_s": 37.63, "bwd_s": 65.23, "peak_vram_gb": 20.94}
+{"step": 10, "point_id": "tele_search_browser_0091__m7", "family": "search_browser", "skipped_zero_var": true, "mean_reward": 1.5, "std_reward": 0.0, "pass_rate": 1.0, "gen_s": 43.52}
+{"step": 11, "point_id": "tele_general_0044__m5", "family": "general", "skipped_zero_var": true, "mean_reward": 1.5, "std_reward": 0.0, "pass_rate": 1.0, "gen_s": 38.95}
+{"step": 12, "point_id": "tele_search_browser_0069__m7", "family": "search_browser", "skipped_zero_var": true, "mean_reward": 1.5, "std_reward": 0.0, "pass_rate": 1.0, "gen_s": 42.29}
+{"step": 13, "point_id": "tele_notes_0057__m9", "family": "notes", "skipped_zero_var": true, "mean_reward": 3.25, "std_reward": 0.0, "pass_rate": 1.0, "gen_s": 57.67}
+{"step": 14, "point_id": "tele_search_browser_0066__m10", "family": "search_browser", "skipped_zero_var": true, "mean_reward": 1.5, "std_reward": 0.0, "pass_rate": 1.0, "gen_s": 79.38}
+{"step": 15, "point_id": "tele_research_v2_0002__m7", "family": "research", "skipped_zero_var": true, "mean_reward": 3.25, "std_reward": 0.0, "pass_rate": 1.0, "gen_s": 41.83}
+{"step": 16, "point_id": "tele_notes_0016__m11", "family": "notes", "skipped_zero_var": true, "mean_reward": 1.5, "std_reward": 0.0, "pass_rate": 1.0, "gen_s": 93.98}
+{"step": 17, "updates": 5, "point_id": "tele_search_browser_0078__m7", "family": "search_browser", "mean_reward": 1.6875, "std_reward": 0.1875, "pass_rate": 0.75, "loss": 0.00791, "k3_kl": 5e-05, "clip_frac": 0.0, "grad_norm": 0.0125, "gen_s": 49.41, "bwd_s": 62.98, "peak_vram_gb": 20.94}
+{"step": 18, "point_id": "tele_switching_0020__m7", "family": "switching", "skipped_zero_var": true, "mean_reward": 2.75, "std_reward": 0.0, "pass_rate": 1.0, "gen_s": 31.31}
+{"step": 19, "point_id": "tele_general_0046__m5", "family": "general", "skipped_zero_var": true, "mean_reward": 1.5, "std_reward": 0.0, "pass_rate": 1.0, "gen_s": 22.69}
+{"step": 20, "updates": 6, "point_id": "tele_search_browser_0071__m7", "family": "search_browser", "mean_reward": 2.4375, "std_reward": 0.5413, "pass_rate": 1.0, "loss": 0.02344, "k3_kl": 3e-05, "clip_frac": 0.0, "grad_norm": 0.0602, "gen_s": 39.32, "bwd_s": 62.83, "peak_vram_gb": 20.94}
+{"step": 21, "updates": 7, "point_id": "tele_notes_0018__m10", "family": "notes", "mean_reward": 2.4821, "std_reward": 0.0309, "pass_rate": 1.0, "loss": 0.001, "k3_kl": 0.0, "clip_frac": 0.0, "grad_norm": 0.0027, "gen_s": 74.43, "bwd_s": 72.47, "peak_vram_gb": 20.94}
+{"step": 22, "point_id": "tele_tasks_0052__m8", "family": "tasks", "skipped_zero_var": true, "mean_reward": 3.25, "std_reward": 0.0, "pass_rate": 1.0, "gen_s": 37.56}
+{"step": 23, "updates": 8, "point_id": "tele_tasks_0012__m6", "family": "tasks", "mean_reward": 3.0625, "std_reward": 0.3248, "pass_rate": 1.0, "loss": -0.00967, "k3_kl": 0.0, "clip_frac": 0.0, "grad_norm": 0.0214, "gen_s": 39.44, "bwd_s": 64.77, "peak_vram_gb": 20.94}
+{"step": 24, "point_id": "tele_email_0052__m7", "family": "email", "skipped_zero_var": true, "mean_reward": 3.25, "std_reward": 0.0, "pass_rate": 1.0, "gen_s": 42.35}
+{"step": 25, "updates": 9, "point_id": "tele_search_browser_0102__m7", "family": "search_browser", "mean_reward": 1.75, "std_reward": 1.7321, "pass_rate": 0.75, "loss": -0.075, "k3_kl": 0.00036, "clip_frac": 0.0, "grad_norm": 0.2045, "gen_s": 37.7, "bwd_s": 65.21, "peak_vram_gb": 20.94}
+{"step": 26, "point_id": "tele_notes_0035__m7", "family": "notes", "skipped_zero_var": true, "mean_reward": 3.25, "std_reward": 0.0, "pass_rate": 1.0, "gen_s": 42.83}
+{"step": 27, "point_id": "tele_general_0054__m6", "family": "general", "skipped_zero_var": true, "mean_reward": 1.5, "std_reward": 0.0, "pass_rate": 1.0, "gen_s": 41.18}
+{"step": 28, "point_id": "tele_email_0028__m9", "family": "email", "skipped_zero_var": true, "mean_reward": -1.25, "std_reward": 0.0, "pass_rate": 0.0, "gen_s": 40.86}
+{"step": 29, "point_id": "tele_calendar_0009__m6", "family": "calendar", "skipped_zero_var": true, "mean_reward": 1.0, "std_reward": 0.0, "pass_rate": 0.0, "gen_s": 66.6}
+{"step": 30, "point_id": "tele_notes_0057__m7", "family": "notes", "skipped_zero_var": true, "mean_reward": 3.25, "std_reward": 0.0, "pass_rate": 1.0, "gen_s": 41.98}
+{"step": 31, "point_id": "tele_switching_v2_0009__m8", "family": "switching", "skipped_zero_var": true, "mean_reward": 2.75, "std_reward": 0.0, "pass_rate": 1.0, "gen_s": 30.86}
+{"step": 32, "point_id": "tele_research_v2_0003__m8", "family": "research", "skipped_zero_var": true, "mean_reward": 3.25, "std_reward": 0.0, "pass_rate": 1.0, "gen_s": 36.12}
+{"step": 33, "point_id": "tele_research_v2_0005__m9", "family": "research", "skipped_zero_var": true, "mean_reward": -1.25, "std_reward": 0.0, "pass_rate": 0.0, "gen_s": 46.08}
+{"step": 34, "point_id": "tele_general_0048__m5", "family": "general", "skipped_zero_var": true, "mean_reward": 1.5, "std_reward": 0.0, "pass_rate": 1.0, "gen_s": 76.91}
+{"step": 35, "point_id": "tele_tasks_0029__m5", "family": "tasks", "skipped_zero_var": true, "mean_reward": 2.375, "std_reward": 0.0, "pass_rate": 1.0, "gen_s": 39.91}
+{"step": 36, "updates": 10, "point_id": "tele_research_0020__m9", "family": "research", "mean_reward": 2.125, "std_reward": 1.9486, "pass_rate": 0.75, "loss": 0.5959, "k3_kl": 6e-05, "clip_frac": 0.0, "grad_norm": 0.3157, "gen_s": 62.85, "bwd_s": 67.82, "peak_vram_gb": 20.99}
+{"step": 37, "point_id": "tele_research_0009__m8", "family": "research", "skipped_zero_var": true, "mean_reward": 3.25, "std_reward": 0.0, "pass_rate": 1.0, "gen_s": 35.19}
+{"step": 38, "point_id": "tele_general_0002__m5", "family": "general", "skipped_zero_var": true, "mean_reward": 1.5, "std_reward": 0.0, "pass_rate": 1.0, "gen_s": 22.67}
+{"step": 39, "point_id": "tele_cookbook_admin_0007__m6", "family": "cookbook_admin", "skipped_zero_var": true, "mean_reward": 3.25, "std_reward": 0.0, "pass_rate": 1.0, "gen_s": 28.1}
+{"step": 40, "point_id": "tele_cookbook_admin_0013__m9", "family": "cookbook_admin", "skipped_zero_var": true, "mean_reward": 1.5, "std_reward": 0.0, "pass_rate": 1.0, "gen_s": 38.86}
