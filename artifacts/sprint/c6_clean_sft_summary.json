@@ -1,0 +1,54 @@
+{
+  "tag": "c6_clean_sft",
+  "base_model": "/content/base-unpacked-2.5",
+  "precision": "nf4",
+  "max_seq_len": 5632,
+  "lora_r": 8,
+  "lora_alpha": 16,
+  "lora_dropout": 0.05,
+  "lr": 1e-05,
+  "epochs": 1.0,
+  "grad_accum": 4,
+  "seed": 1337,
+  "train_records": 206,
+  "val_records": 31,
+  "total_opt_steps": 52,
+  "total_tokens_seen": 777489,
+  "elapsed_s": 4041.7,
+  "avg_tok_per_s": 192.4,
+  "peak_vram_gb": 21.77,
+  "val_loss_step0": 0.35654,
+  "val_loss_final": 0.32266,
+  "val_loss_best": 0.32221,
+  "val_loss_best_step": 50,
+  "eval_history": [
+    {
+      "opt_step": 0,
+      "val_loss": 0.35654,
+      "val_tokens": 5184,
+      "val_records": 31
+    },
+    {
+      "opt_step": 25,
+      "event": "eval",
+      "val_loss": 0.33359,
+      "val_tokens": 5184,
+      "val_records": 31
+    },
+    {
+      "opt_step": 50,
+      "event": "eval",
+      "val_loss": 0.32221,
+      "val_tokens": 5184,
+      "val_records": 31
+    },
+    {
+      "opt_step": 52,
+      "event": "eval",
+      "val_loss": 0.32266,
+      "val_tokens": 5184,
+      "val_records": 31
+    }
+  ],
+  "peft_dir": "/content/out/c6_clean_sft/peft"
+}

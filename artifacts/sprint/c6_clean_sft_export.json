@@ -1,0 +1,12 @@
+{
+  "file": "/content/out/c6_clean_sft/telemachus-27b-c6-clean-sft-f16.gguf",
+  "size_mb": 79.73,
+  "sha256": "d5aa47a52b9c56c6faf28a4bad72f60c26a2bc426093a9023c7113d5df50f5f2",
+  "arch": "qwen35",
+  "alpha": 16.0,
+  "num_tensors": 512,
+  "verified_base": {
+    "name": "Ternary-Bonsai-2.5-27B-PTQ1_0.gguf",
+    "tensors_checked": 512
+  }
+}
