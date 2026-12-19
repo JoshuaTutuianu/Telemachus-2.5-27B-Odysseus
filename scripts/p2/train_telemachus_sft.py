@@ -98,11 +98,57 @@ def normalize_messages_for_template(messages: list[dict[str, Any]]) -> list[dict
     return out
 
 
+def _is_odysseus_wrapper(msg: dict[str, Any]) -> bool:
+    role = msg.get("role")
+    if role == "system":
+        return True
+    if role == "user":
+        content = str(msg.get("content") or "").lstrip()
+        if content.startswith(("UNTRUSTED SOURCE DATA", "[Context", "System reminder:", "[System")):
+            return True
+    return False
+
+
+def find_stripped_assistant_turn_indices(
+    messages: list[dict[str, Any]],
+    family: str = "unknown",
+    is_self_anchor: bool = False,
+) -> set[int]:
+    """Return 0-based assistant-turn ordinals (among assistant messages) that are stripped historical turns."""
+    stripped: set[int] = set()
+    if family == "general" or is_self_anchor:
+        return stripped
+    asst_ordinal = 0
+    for idx, m in enumerate(messages):
+        if m.get("role") != "assistant":
+            continue
+        if not m.get("tool_calls"):
+            is_stripped = True
+            for back in range(idx - 1, -1, -1):
+                prev = messages[back]
+                if prev.get("role") == "tool":
+                    is_stripped = False
+                    break
+                if _is_odysseus_wrapper(prev):
+                    continue
+                if prev.get("role") == "user":
+                    is_stripped = True
+                    break
+                if prev.get("role") == "assistant":
+                    is_stripped = False
+                    break
+            if is_stripped:
+                stripped.add(asst_ordinal)
+        asst_ordinal += 1
+    return stripped
+
+
 def encode_assistant_only(
     tokenizer,
     tools: list[dict[str, Any]],
     messages: list[dict[str, Any]],
     max_seq_len: int,
+    skip_assistant_ordinals: set[int] | None = None,
 ) -> tuple[list[int], list[int]]:
     norm_msgs = normalize_messages_for_template(messages)
     kwargs: dict[str, Any] = {
@@ -122,12 +168,15 @@ def encode_assistant_only(
 
     spans: list[tuple[int, int]] = []
     marks = list(TURN_RE.finditer(rendered))
+    asst_ord = 0
     for i, m in enumerate(marks):
         if m.group(1) != "assistant":
             continue
-        start = m.end()
-        end = marks[i + 1].start() if i + 1 < len(marks) else len(rendered)
-        spans.append((start, end))
+        if not skip_assistant_ordinals or asst_ord not in skip_assistant_ordinals:
+            start = m.end()
+            end = marks[i + 1].start() if i + 1 < len(marks) else len(rendered)
+            spans.append((start, end))
+        asst_ord += 1
 
     labels = [-100] * len(ids)
     sp_idx = 0
@@ -215,6 +264,7 @@ def main() -> None:
     parser.add_argument("--max-train-records", type=int, default=0)
     parser.add_argument("--init-adapter", type=Path, default=None, help="Warm-start from an existing PEFT adapter dir")
     parser.add_argument("--save-best", action="store_true", help="Save best validation checkpoint to best_peft/")
+    parser.add_argument("--mask-stripped-history", action="store_true", help="Mask out Odysseus-stripped historical assistant turns from SFT loss")
     args = parser.parse_args()
 
     random.seed(args.seed)
@@ -244,8 +294,18 @@ def main() -> None:
         out = []
         skipped = 0
         trunc = 0
+        masked_turns = 0
         for r in rows:
-            ids, labels = encode_assistant_only(tokenizer, r.get("tools") or [], r["messages"], args.max_seq_len)
+            skip_ords = (
+                find_stripped_assistant_turn_indices(
+                    r["messages"], family=r.get("family", "unknown"), is_self_anchor=bool(r.get("is_self_anchor", False))
+                )
+                if args.mask_stripped_history
+                else None
+            )
+            if skip_ords:
+                masked_turns += len(skip_ords)
+            ids, labels = encode_assistant_only(tokenizer, r.get("tools") or [], r["messages"], args.max_seq_len, skip_assistant_ordinals=skip_ords)
             if len(ids) == args.max_seq_len:
                 trunc += 1
             if sum(1 for x in labels if x != -100) < 4:
@@ -255,7 +315,7 @@ def main() -> None:
         lens = sorted(len(x[0]) for x in out)
         sup_toks = sum(sum(1 for y in x[1] if y != -100) for x in out)
         print(
-            f"[{args.tag}] encoded {name}: kept={len(out)} skipped={skipped} truncated={trunc} "
+            f"[{args.tag}] encoded {name}: kept={len(out)} skipped={skipped} truncated={trunc} masked_stripped_turns={masked_turns} "
             f"len_min={lens[0]} len_p50={lens[len(lens)//2]} len_max={lens[-1]} supervised_tokens={sup_toks}",
             flush=True,
         )

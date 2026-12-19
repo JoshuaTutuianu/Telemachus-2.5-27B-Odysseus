@@ -23,3 +23,29 @@
   - Added `pytest.ini` and 5 test modules (`tests/test_corpus_builder.py`, `tests/test_sft_trainer.py`, `tests/test_rl_scoring.py`, `tests/test_gguf_export.py`, `tests/test_unpack_ptq1.py`).
 - **Verification:** `pytest -v` -> `16 passed, 3 skipped` (torch-only tests will run on Colab GPU) in `0.29s`.
 - **Next:** Design and implement the Colab-native RL exploration suite (ReST-EM, KL-anchored DPO/SimPO preference trainer, and true on-policy NF4 GRPO trainer + Colab held-out tool-call/schema/exact-arg evaluator), unit-test all math/data builders locally, then launch our first Colab GPU session.
+
+---
+
+## Cycle 2: Colab L4 Bootstrap, Held-Out Baselines, Stripped-History Discovery & Opus 5.5 Checkpoint #1
+- **Timestamp:** `2026-12-19T18:10:00+02:00` (elapsed: ~4h 02m)
+- **Colab GPU / CU:** NVIDIA L4 23.7 GB (`tele-sprint`, `2.73 CU/hr`), `142.14 CU` remaining (`9.39 CU` spent total)
+- **Commits:** `d784bd7`, `9368ada`, `117620e`, `63c53ac`, `dd3b912`, `162e68b`, `a21f436`, `c3b18d1`, `10374f3`, `0620fb7`
+- **What was tried & verified:**
+  1. Built `scripts/rl/tool_verifier.py`, `build_rl_datasets.py`, `train_telemachus_dpo.py`, `train_telemachus_grpo.py`, and `scripts/eval/eval_colab_heldout.py`; expanded test suite to `32 passed` on Colab PyTorch (`26 passed, 4 skipped` local CPU).
+  2. Solved 3 real Colab NF4/Qwen3.5 bugs: `Qwen3_5ForCausalLM.base_model` unwrapping (`peft_config` check), CPU-offloaded `embed_tokens` device inference (`lm_head.weight.device` + GPU-resident embed during `generate()`), and DPO OOM on L4 via exact chain-rule split-graph backward (`21.07 GB` peak VRAM, `189 tok/s`, verified to `1e-5` against joint backward).
+  3. Measured held-out baselines on `telemachus-sft-test.jsonl` (48 unseen tasks, 9,340 tokens):
+     - `stock` (`scale=0.0`): `test_loss=1.12297`, `tool_name_acc=94.74%`, `tool_schema_acc=94.74%`, `tool_action_acc=89.47%`, `tool_arg_f1=0.7807`, `think_leaks=0`.
+     - `c5 @ 0.50`: `test_loss=1.10600` (`-0.017`), `tool_name_acc=94.74%`, `tool_schema_acc=94.74%`, `tool_action_acc=89.47%`, `tool_arg_f1=0.7807`, `think_leaks=0`.
+  4. Auditing `c5_s050` held-out failures revealed Odysseus strips prior turns' `tool_calls` and `tool` messages from multi-turn history; `build_sft_corpus.py` only kept `last_turn`'s final snapshot, leaving stripped historical turns in `telemachus-sft-*.jsonl`.
+- **Claude Opus 5.5 Verification Checkpoint #1 (`claude-opus-5-5-high --mode=plan`):**
+  - **Verdict:** Split-backward DPO scalars and chunked log-prob math verified correct; flagged 7 real issues:
+    1. `c5` was loaded at `scale=1.0` with `lora_dropout=0.05` active during RL instead of `c5@0.5` with dropout disabled.
+    2. `extract_decision_points` over-filtered genuine post-tool final answers sitting behind Odysseus `UNTRUSTED SOURCE DATA` / `[Context` / `system` nudge wrappers.
+    3. `tool_verifier.py` XML integer coercion broke `string`-typed schema fields (e.g., `uid "1"`).
+    4. DPO `--ref-cache` was keyed by `pair_id` only instead of content hash; `encode_pair_completion` needed exact prefix-alignment guard.
+    5. GRPO's KL penalty anchored to `stock` (`disable_adapter()`) instead of `c5`, and `dr_grpo` still divided by sequence length.
+    6. SFT trained on ~100 stripped historical turns (14% of supervised turns) teaching tool-less confirmations.
+    7. Deployment uses thinking-on (`--reasoning-effort medium`) while eval ran with `enable_thinking=False`.
+  - **Actions taken immediately:** Stopped unfixed `dpo_r2` early (0 steps wasted), fixed all 6 code/math bugs (baked `--init-scale 0.5` + disabled `lora_dropout`, wrapper-aware stripped-turn filter, schema-aware string coercion, content-hashed ref cache + prefix LCP guard, exact `c5@0.5` CPU-swap KL anchor + fixed-denominator Dr.GRPO, and `--mask-stripped-history` in SFT trainer), and added regression tests for all fixes.
+- **Next:** Run Experiment 1 (`grpo_c5_v1`, true on-policy Dr.GRPO anchored to `c5@0.5`), followed by Experiment 2 (`c6_clean_sft` with `--mask-stripped-history`), then head-to-head held-out evaluation (both thinking-off and thinking-on) and GGUF export.
+

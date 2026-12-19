@@ -98,6 +98,25 @@ def test_encode_assistant_only_masks_non_assistant_tokens() -> None:
     assert "ANS2" in supervised_chars
     assert supervised_chars == "ANS1<|im_end|>\nANS2<|im_end|>\n"
 
+    # Masking stripped assistant turn ordinal 0 keeps only ANS2 supervised
+    ids_m, labels_m = sft.encode_assistant_only(tok, [], msgs, max_seq_len=512, skip_assistant_ordinals={0})
+    sup_m = "".join(rendered[i] for i, lab in enumerate(labels_m) if lab != -100)
+    assert sup_m == "ANS2<|im_end|>\n"
+
+    # find_stripped_assistant_turn_indices identifies stripped historical turns but keeps post-tool turns
+    ep_msgs = [
+        {"role": "system", "content": "S"},
+        {"role": "user", "content": "Add event"},
+        {"role": "assistant", "content": "Added."},
+        {"role": "user", "content": "Delete event"},
+        {"role": "assistant", "content": "", "tool_calls": [{"id": "1", "function": {"name": "manage_calendar", "arguments": {}}}]},
+        {"role": "tool", "tool_call_id": "1", "name": "manage_calendar", "content": "ok"},
+        {"role": "user", "content": "UNTRUSTED SOURCE DATA\nwrapper"},
+        {"role": "assistant", "content": "Deleted."},
+    ]
+    assert sft.find_stripped_assistant_turn_indices(ep_msgs, family="calendar") == {0}
+    assert sft.find_stripped_assistant_turn_indices(ep_msgs, family="general") == set()
+
 
 def test_encode_assistant_only_respects_max_seq_len() -> None:
     tok = FakeCharTokenizer()

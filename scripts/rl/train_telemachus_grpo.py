@@ -68,10 +68,13 @@ def compute_grpo_token_loss(
     advantage: float,
     clip_eps: float = 0.2,
     kl_beta: float = 0.04,
+    norm_denom: float | None = None,
 ) -> tuple[torch.Tensor, float, float]:
     """Compute token-level clipped GRPO surrogate loss + Schulman k3 KL penalty.
 
     All tensors have shape [T] (completion tokens only; prompt tokens strictly excluded).
+    When `norm_denom` is set (Dr.GRPO mode), divides summed token loss by the fixed
+    `norm_denom` instead of `T` so short and long completions have unbiased gradient weight.
     Returns: (scalar_loss, mean_k3_kl, clip_fraction)
     """
     log_ratio = torch.clamp(pi_lps.float() - old_lps.float(), -10.0, 10.0)
@@ -84,7 +87,8 @@ def compute_grpo_token_loss(
     ref_diff = torch.clamp(ref_lps.float() - pi_lps.float(), -10.0, 10.0)
     k3_kl = torch.exp(ref_diff) - ref_diff - 1.0
 
-    loss = (-pg_obj + kl_beta * k3_kl).mean()
+    per_tok = -pg_obj + kl_beta * k3_kl
+    loss = (per_tok.sum() / float(norm_denom)) if norm_denom is not None else per_tok.mean()
     clip_frac = float(((ratio < 1.0 - clip_eps) | (ratio > 1.0 + clip_eps)).float().mean().item())
     return loss, float(k3_kl.detach().mean().item()), clip_frac
 
@@ -148,6 +152,7 @@ def main() -> None:
     parser.add_argument("--clip-eps", type=float, default=0.2)
     parser.add_argument("--adv-mode", choices=["dr_grpo", "grpo"], default="dr_grpo")
     parser.add_argument("--enable-thinking", action="store_true")
+    parser.add_argument("--init-scale", type=float, default=0.5, help="Bake deployment scale (0.5) into c5 before GRPO")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--precision", choices=["auto", "bf16", "nf4"], default="auto")
     args = parser.parse_args()
@@ -233,9 +238,22 @@ def main() -> None:
     base.enable_input_require_grads()
 
     model = PeftModel.from_pretrained(base, str(args.init_adapter), is_trainable=True)
-    # Keep a frozen CPU copy of initial adapter weights for exact c5 reference KL?
-    # Using model.disable_adapter() anchors to base (0 extra VRAM), which also prevents ternary over-steering.
-    trainable_params = [p for p in model.parameters() if p.requires_grad]
+    # Bake deployment scale (e.g., 0.5) into lora_B and disable lora_dropout for exact on-policy RL
+    with torch.no_grad():
+        for mod in model.modules():
+            if hasattr(mod, "lora_B") and isinstance(mod.lora_B, torch.nn.ModuleDict):
+                for lin in mod.lora_B.values():
+                    if hasattr(lin, "weight") and args.init_scale != 1.0:
+                        lin.weight.mul_(args.init_scale)
+            if hasattr(mod, "lora_dropout") and isinstance(mod.lora_dropout, torch.nn.ModuleDict):
+                for drop in mod.lora_dropout.values():
+                    if hasattr(drop, "p"):
+                        drop.p = 0.0
+
+    # Keep a tiny CPU snapshot (~40 MB) of initial c5@init_scale LoRA weights for exact c5 KL anchoring!
+    trainable_named = [(n, p) for n, p in model.named_parameters() if p.requires_grad]
+    init_lora_cpu = {n: p.detach().cpu().clone() for n, p in trainable_named}
+    trainable_params = [p for _, p in trainable_named]
     if use_nf4:
         import bitsandbytes as bnb
         optimizer = bnb.optim.PagedAdamW8bit(trainable_params, lr=args.lr, betas=(0.9, 0.95), weight_decay=0.01)
@@ -317,16 +335,22 @@ def main() -> None:
                     print(f"[{args.tag}] {json.dumps(row)}", flush=True)
                 continue
 
-            # 2. Exact on-policy old_lps & ref_lps (no_grad)
+            # 2. Exact on-policy old_lps & exact c5@init_scale ref_lps (0 extra VRAM via ~10ms CPU LoRA swap)
             base.config.use_cache = False
             old_lps_list: list[torch.Tensor] = []
             ref_lps_list: list[torch.Tensor] = []
             with torch.no_grad():
                 for seq in comp_ids_list:
                     old_lps_list.append(compute_token_logprobs_differentiable(model, p_ids + seq, p_len).detach())
-                with model.disable_adapter():
-                    for seq in comp_ids_list:
-                        ref_lps_list.append(compute_token_logprobs_differentiable(model, p_ids + seq, p_len).detach())
+                # Temporarily swap in frozen initial c5@init_scale weights for exact c5 KL anchor
+                cur_lora_cpu = {n: p.detach().cpu().clone() for n, p in trainable_named}
+                for n, p in trainable_named:
+                    p.copy_(init_lora_cpu[n].to(p.device, non_blocking=True))
+                for seq in comp_ids_list:
+                    ref_lps_list.append(compute_token_logprobs_differentiable(model, p_ids + seq, p_len).detach())
+                for n, p in trainable_named:
+                    p.copy_(cur_lora_cpu[n].to(p.device, non_blocking=True))
+                del cur_lora_cpu
 
             # 3. Gradient update with gradient checkpointing
             t_bwd = time.perf_counter()
@@ -342,8 +366,9 @@ def main() -> None:
                 if abs(adv) < 1e-8:
                     continue
                 pi_lp = compute_token_logprobs_differentiable(model, p_ids + seq, p_len)
+                denom = float(args.max_new_tokens) if args.adv_mode == "dr_grpo" else None
                 g_loss, g_kl, g_clip = compute_grpo_token_loss(
-                    pi_lp, old_lp, ref_lp, adv, clip_eps=args.clip_eps, kl_beta=args.kl_beta
+                    pi_lp, old_lp, ref_lp, adv, clip_eps=args.clip_eps, kl_beta=args.kl_beta, norm_denom=denom
                 )
                 (g_loss / args.group_size).backward()
                 tot_loss += float(g_loss.item())

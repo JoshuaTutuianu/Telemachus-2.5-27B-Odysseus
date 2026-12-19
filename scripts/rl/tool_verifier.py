@@ -145,11 +145,14 @@ def validate_tool_call_schema(call: dict[str, Any], tools: list[dict[str, Any]])
             errors.append(f"unexpected_arg:{k}")
         if k in props:
             pspec = props[k]
-            enum_vals = pspec.get("enum")
-            if enum_vals is not None and v not in enum_vals:
-                errors.append(f"invalid_enum:{k}={v}")
             ptype = pspec.get("type")
-            if ptype == "string" and not isinstance(v, str):
+            # XML <parameter=uid>1</parameter> coerces numeric strings to int/float;
+            # when schema expects string, treat scalar primitives as string-coercible.
+            eff_v = str(v) if (ptype == "string" and isinstance(v, (int, float, bool))) else v
+            enum_vals = pspec.get("enum")
+            if enum_vals is not None and eff_v not in enum_vals:
+                errors.append(f"invalid_enum:{k}={v}")
+            if ptype == "string" and not isinstance(eff_v, str):
                 errors.append(f"type_mismatch:{k}:expected_string")
             elif ptype == "integer" and (isinstance(v, bool) or not isinstance(v, int)):
                 errors.append(f"type_mismatch:{k}:expected_integer")

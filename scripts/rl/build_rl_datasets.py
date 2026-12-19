@@ -45,23 +45,64 @@ def _parse_tc_args(tc: dict[str, Any]) -> dict[str, Any]:
     return {}
 
 
+def _is_odysseus_wrapper_msg(msg: dict[str, Any]) -> bool:
+    """Return True if a message is an Odysseus injected context/safety/nudge wrapper."""
+    role = msg.get("role")
+    if role == "system":
+        return True
+    if role == "user":
+        content = str(msg.get("content") or "").lstrip()
+        if (
+            content.startswith("UNTRUSTED SOURCE DATA")
+            or content.startswith("[Context")
+            or content.startswith("System reminder:")
+            or content.startswith("[System")
+        ):
+            return True
+    return False
+
+
+def is_stripped_historical_assistant_turn(
+    ep: dict[str, Any],
+    msgs: list[dict[str, Any]],
+    idx: int,
+) -> bool:
+    """Return True iff msgs[idx] is an assistant turn whose prior tool_calls were stripped by Odysseus.
+
+    Walks backward past Odysseus-injected wrapper/nudge messages to find the true triggering
+    message. If it hits `role == 'tool'`, this is a genuine post-tool final answer (NOT stripped).
+    """
+    m = msgs[idx]
+    if m.get("role") != "assistant":
+        return False
+    if m.get("tool_calls"):
+        return False
+    fam = ep.get("family", "unknown")
+    if fam == "general" or bool(ep.get("is_self_anchor", False)):
+        return False
+    for back in range(idx - 1, -1, -1):
+        prev = msgs[back]
+        if prev.get("role") == "tool":
+            return False
+        if _is_odysseus_wrapper_msg(prev):
+            continue
+        if prev.get("role") == "user":
+            return True
+        if prev.get("role") == "assistant":
+            return False
+    return True
+
+
 def extract_decision_points(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Extract clean assistant decision points (prefix + tools + ground_truth) from SFT episodes.
 
-    IMPORTANT: Odysseus strips prior turns' `tool_calls` and `tool` messages from history on
-    subsequent turns. Therefore, an assistant message with no `tool_calls` is ONLY a genuine
-    `is_no_tool=True` decision point if:
-      1. The episode is a genuine no-tool family (`general`) or self-anchor, OR
-      2. The immediately preceding message has `role == "tool"` (post-tool final answer).
-    Stripped historical action turns (e.g., user asks to create an event -> assistant text
-    claiming it created the event with no tool_calls) are skipped so neither DPO/GRPO nor
-    held-out evaluation ever trains or scores on stripped tool calls.
+    Skips Odysseus-stripped historical action turns while preserving all genuine post-tool
+    final answers (including those preceded by UNTRUSTED SOURCE DATA or context wrappers).
     """
     points: list[dict[str, Any]] = []
     for ep in rows:
         tid = ep["task_id"]
         fam = ep.get("family", "unknown")
-        is_no_tool_ep = (fam == "general") or bool(ep.get("is_self_anchor", False))
         tools = ep.get("tools") or []
         msgs = ep.get("messages") or []
         for idx, m in enumerate(msgs):
@@ -83,9 +124,7 @@ def extract_decision_points(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
                     "max_calls": max(1, len(tcs)),
                 }
             else:
-                prev_role = prefix[-1].get("role")
-                if not is_no_tool_ep and prev_role != "tool":
-                    # Stripped historical turn from an earlier multi-turn tool call; skip!
+                if is_stripped_historical_assistant_turn(ep, msgs, idx):
                     continue
                 gt = {
                     "is_no_tool": True,

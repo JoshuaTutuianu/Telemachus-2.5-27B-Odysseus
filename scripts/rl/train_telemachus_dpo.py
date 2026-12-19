@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import gc
+import hashlib
 import json
 import math
 import os
@@ -163,8 +164,29 @@ def encode_pair_completion(
     f_ids = tokenizer(f_txt, add_special_tokens=False)["input_ids"]
     if len(f_ids) > max_seq_len:
         f_ids = f_ids[:max_seq_len]
-    prompt_len = min(len(p_ids), len(f_ids))
-    return f_ids, prompt_len
+    # Exact prefix alignment guard against BPE boundary merges
+    lcp = 0
+    max_cmp = min(len(p_ids), len(f_ids))
+    while lcp < max_cmp and p_ids[lcp] == f_ids[lcp]:
+        lcp += 1
+    return f_ids, lcp
+
+
+def prepare_rl_adapter(model, init_scale: float = 0.5) -> int:
+    """Bake deployment scale into lora_B and disable lora_dropout for exact deterministic RL."""
+    disabled_dropout = 0
+    with torch.no_grad():
+        for mod in model.modules():
+            if hasattr(mod, "lora_B") and isinstance(mod.lora_B, torch.nn.ModuleDict):
+                for k, lin in mod.lora_B.items():
+                    if hasattr(lin, "weight") and init_scale != 1.0:
+                        lin.weight.mul_(init_scale)
+            if hasattr(mod, "lora_dropout") and isinstance(mod.lora_dropout, torch.nn.ModuleDict):
+                for k, drop in mod.lora_dropout.items():
+                    if hasattr(drop, "p") and drop.p > 0.0:
+                        drop.p = 0.0
+                        disabled_dropout += 1
+    return disabled_dropout
 
 
 def compute_completion_lp_sum(
@@ -211,6 +233,7 @@ def main() -> None:
     parser.add_argument("--max-pairs", type=int, default=0)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--precision", choices=["auto", "bf16", "nf4"], default="auto")
+    parser.add_argument("--init-scale", type=float, default=0.5, help="Bake deployment scale (0.5) into c5 before RL")
     parser.add_argument("--ref-cache", type=Path, default=None, help="JSON cache path for precomputed reference logprobs")
     parser.add_argument("--save-every-opt-steps", type=int, default=0, help="Save intermediate peft checkpoints every N opt steps")
     args = parser.parse_args()
@@ -288,10 +311,11 @@ def main() -> None:
     base.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
 
     model = PeftModel.from_pretrained(base, str(args.init_adapter), is_trainable=True)
+    n_drop = prepare_rl_adapter(model, init_scale=args.init_scale)
     model.print_trainable_parameters()
-    print(f"[{args.tag}] loaded base + {args.init_adapter} in {time.perf_counter() - t_load:.1f}s", flush=True)
+    print(f"[{args.tag}] loaded base + {args.init_adapter} (init_scale={args.init_scale}, disabled_dropout={n_drop}) in {time.perf_counter() - t_load:.1f}s", flush=True)
 
-    # Precompute exact reference logprobs under initial c5 adapter (with optional disk cache!)
+    # Precompute exact reference logprobs under initial scaled c5 adapter (content-hashed cache key!)
     t_ref = time.perf_counter()
     ref_cache_data: dict[str, list[float]] = {}
     if args.ref_cache is not None and args.ref_cache.exists():
@@ -304,16 +328,18 @@ def main() -> None:
     model.eval()
     with torch.no_grad():
         for ep in encoded_pairs:
-            pid = ep["pair_id"]
-            if pid in ref_cache_data:
-                ep["ref_c_lp"], ep["ref_r_lp"] = float(ref_cache_data[pid][0]), float(ref_cache_data[pid][1])
+            ckey = hashlib.sha256(
+                json.dumps([ep["pair_id"], str(args.init_adapter), args.init_scale, ep["c_ids"], ep["r_ids"]]).encode("utf-8")
+            ).hexdigest()[:24]
+            if ckey in ref_cache_data:
+                ep["ref_c_lp"], ep["ref_r_lp"] = float(ref_cache_data[ckey][0]), float(ref_cache_data[ckey][1])
                 cache_hits += 1
             else:
                 ref_c, _ = compute_completion_lp_sum(model, ep["c_ids"], ep["c_plen"], args.ce_chunk)
                 ref_r, _ = compute_completion_lp_sum(model, ep["r_ids"], ep["r_plen"], args.ce_chunk)
                 ep["ref_c_lp"] = float(ref_c.item())
                 ep["ref_r_lp"] = float(ref_r.item())
-                ref_cache_data[pid] = [ep["ref_c_lp"], ep["ref_r_lp"]]
+                ref_cache_data[ckey] = [ep["ref_c_lp"], ep["ref_r_lp"]]
     if args.ref_cache is not None:
         args.ref_cache.parent.mkdir(parents=True, exist_ok=True)
         args.ref_cache.write_text(json.dumps(ref_cache_data), encoding="utf-8")

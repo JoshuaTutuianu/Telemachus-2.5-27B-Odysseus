@@ -58,6 +58,10 @@ def test_validate_tool_call_schema() -> None:
     ok, errs = tv.validate_tool_call_schema({"name": "manage_notes", "arguments": {"action": "create", "title": "A"}}, SAMPLE_TOOLS)
     assert ok and errs == []
 
+    # XML-coerced numeric string for a string-typed field (e.g., title=123) must pass
+    ok_str_num, errs_str_num = tv.validate_tool_call_schema({"name": "manage_notes", "arguments": {"action": "create", "title": 123}}, SAMPLE_TOOLS)
+    assert ok_str_num and errs_str_num == []
+
     ok2, errs2 = tv.validate_tool_call_schema({"name": "manage_notes", "arguments": {"action": "bogus", "limit": "five"}}, SAMPLE_TOOLS)
     assert not ok2
     assert any("invalid_enum" in e for e in errs2)

@@ -59,7 +59,9 @@ def test_extract_decision_points_skips_stripped_historical_turns() -> None:
                 "tool_calls": [{"id": "c1", "type": "function", "function": {"name": "manage_calendar", "arguments": {"action": "delete_event"}}}],
             },
             {"role": "tool", "tool_call_id": "c1", "name": "manage_calendar", "content": "deleted"},
-            # Genuine post-tool final answer (prev role is tool) -> MUST be kept!
+            {"role": "user", "content": "UNTRUSTED SOURCE DATA\nExternal content warning"},
+            {"role": "system", "content": "Do not call manage_calendar again."},
+            # Genuine post-tool final answer behind Odysseus wrappers -> MUST be kept!
             {"role": "assistant", "content": "Deleted."},
         ],
     }
