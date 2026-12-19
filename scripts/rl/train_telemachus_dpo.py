@@ -98,6 +98,45 @@ def compute_dpo_loss_terms(
     return total_loss, float(dpo_loss.detach().item()), margin, acc
 
 
+def compute_dpo_split_scalars(
+    pi_chosen_val: float,
+    pi_rejected_val: float,
+    ref_chosen_lp: float,
+    ref_rejected_lp: float,
+    n_chosen_toks: int,
+    beta: float = 0.1,
+    sft_alpha: float = 0.1,
+) -> dict[str, float]:
+    """Exact scalar derivatives dL/d(pi_c) and dL/d(pi_r) for memory-halved split backward.
+
+    Allows running chosen backward and rejected backward sequentially (one autograd graph
+    in VRAM at a time) while producing exact gradients identical to joint backward.
+    """
+    margin = beta * ((pi_chosen_val - ref_chosen_lp) - (pi_rejected_val - ref_rejected_lp))
+    # Numerically stable sigmoid and -logsigmoid
+    if margin >= 0.0:
+        sig = 1.0 / (1.0 + math.exp(-margin))
+        dpo_loss = math.log1p(math.exp(-margin))
+    else:
+        e_m = math.exp(margin)
+        sig = e_m / (1.0 + e_m)
+        dpo_loss = -margin + math.log1p(e_m)
+    nll_chosen = -pi_chosen_val / max(1, n_chosen_toks)
+    total_loss = dpo_loss + sft_alpha * nll_chosen
+    # d(-logsigmoid(z))/dz = -(1 - sigmoid(z))
+    d_dpo_d_margin = -(1.0 - sig)
+    d_loss_d_pi_c = d_dpo_d_margin * beta - (sft_alpha / max(1, n_chosen_toks))
+    d_loss_d_pi_r = -d_dpo_d_margin * beta
+    return {
+        "loss": total_loss,
+        "dpo_loss": dpo_loss,
+        "margin": margin,
+        "acc": 1.0 if margin > 0.0 else 0.0,
+        "d_pi_c": d_loss_d_pi_c,
+        "d_pi_r": d_loss_d_pi_r,
+    }
+
+
 def encode_pair_completion(
     tokenizer,
     tools: list[dict[str, Any]],
@@ -296,16 +335,27 @@ def main() -> None:
             batch_start = ((idx - 1) // args.grad_accum) * args.grad_accum
             batch_size = min(args.grad_accum, total_len - batch_start)
 
+            # Memory-halved exact split backward: hold only ONE autograd graph in VRAM at a time!
+            with torch.no_grad():
+                pi_r_probe, _ = compute_completion_lp_sum(model, ep["r_ids"], ep["r_plen"], args.ce_chunk)
+                pi_r_val = float(pi_r_probe.item())
+
             pi_c, n_c = compute_completion_lp_sum(model, ep["c_ids"], ep["c_plen"], args.ce_chunk)
-            pi_r, _ = compute_completion_lp_sum(model, ep["r_ids"], ep["r_plen"], args.ce_chunk)
-            loss, dpo_val, margin, hit = compute_dpo_loss_terms(
-                pi_c, pi_r, ep["ref_c_lp"], ep["ref_r_lp"], n_c, beta=args.beta, sft_alpha=args.sft_alpha
+            pi_c_val = float(pi_c.detach().item())
+            sc = compute_dpo_split_scalars(
+                pi_c_val, pi_r_val, ep["ref_c_lp"], ep["ref_r_lp"], n_c, beta=args.beta, sft_alpha=args.sft_alpha
             )
-            (loss / batch_size).backward()
-            acc_loss += float(loss.item())
-            acc_dpo += dpo_val
-            acc_margin += margin
-            acc_hits += hit
+            (pi_c * (sc["d_pi_c"] / batch_size)).backward()
+            del pi_c
+
+            pi_r, _ = compute_completion_lp_sum(model, ep["r_ids"], ep["r_plen"], args.ce_chunk)
+            (pi_r * (sc["d_pi_r"] / batch_size)).backward()
+            del pi_r
+
+            acc_loss += sc["loss"]
+            acc_dpo += sc["dpo_loss"]
+            acc_margin += sc["margin"]
+            acc_hits += sc["acc"]
             acc_n += 1
             total_tokens += len(ep["c_ids"]) + len(ep["r_ids"])
 

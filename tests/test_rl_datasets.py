@@ -82,6 +82,13 @@ def test_dpo_and_grpo_losses_torch() -> None:
     assert pi_c.grad < 0  # gradient pushes pi_c up
     assert pi_r.grad > 0  # gradient pushes pi_r down
 
+    # Verify memory-halved split backward matches joint backward to 1e-5
+    sc = dpo.compute_dpo_split_scalars(-5.0, -10.0, -6.0, -9.0, n_chosen_toks=10, beta=0.1, sft_alpha=0.1)
+    assert math.isclose(sc["loss"], loss.item(), abs_tol=1e-5)
+    assert math.isclose(sc["dpo_loss"], dpo_val, abs_tol=1e-5)
+    assert math.isclose(sc["d_pi_c"], pi_c.grad.item(), abs_tol=1e-5)
+    assert math.isclose(sc["d_pi_r"], pi_r.grad.item(), abs_tol=1e-5)
+
     # GRPO token loss: at pi == old == ref, ratio == 1.0 and k3_kl == 0.0
     old_lp = torch.tensor([-0.5, -1.0, -0.2])
     ref_lp = old_lp.clone()
