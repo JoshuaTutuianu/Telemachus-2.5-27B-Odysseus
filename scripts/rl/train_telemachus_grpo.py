@@ -214,13 +214,22 @@ def main() -> None:
     base = AutoModelForCausalLM.from_pretrained(args.base_model, **load_kwargs)
     for param in base.parameters():
         param.requires_grad = False
-    if use_nf4:
-        emb = base.model.embed_tokens
-        emb.to("cpu")
-        _orig_emb_fwd = emb.forward
-        def _cpu_embed_forward(self, input_ids):
-            return _orig_emb_fwd(input_ids.to("cpu")).to(torch.device("cuda:0"), non_blocking=True)
-        emb.forward = types.MethodType(_cpu_embed_forward, emb)
+    emb = base.model.embed_tokens
+    _orig_emb_fwd = emb.forward
+
+    def _set_embed_device(target: str) -> None:
+        if not use_nf4:
+            return
+        if target == "cpu":
+            emb.to("cpu")
+            def _cpu_embed_forward(self, input_ids):
+                return _orig_emb_fwd(input_ids.to("cpu")).to(torch.device("cuda:0"), non_blocking=True)
+            emb.forward = types.MethodType(_cpu_embed_forward, emb)
+        else:
+            emb.forward = _orig_emb_fwd
+            emb.to("cuda:0")
+        torch.cuda.empty_cache()
+
     base.enable_input_require_grads()
 
     model = PeftModel.from_pretrained(base, str(args.init_adapter), is_trainable=True)
@@ -247,6 +256,7 @@ def main() -> None:
 
             # 1. On-policy rollout generation (batch G copies of prompt on GPU!)
             t_gen = time.perf_counter()
+            _set_embed_device("cuda")
             model.eval()
             base.config.use_cache = True
             base.gradient_checkpointing_disable()
@@ -320,6 +330,7 @@ def main() -> None:
 
             # 3. Gradient update with gradient checkpointing
             t_bwd = time.perf_counter()
+            _set_embed_device("cpu")
             base.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
             model.train()
             optimizer.zero_grad(set_to_none=True)

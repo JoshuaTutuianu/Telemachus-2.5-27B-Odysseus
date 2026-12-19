@@ -183,13 +183,7 @@ def main() -> None:
         )
 
     base = AutoModelForCausalLM.from_pretrained(args.base_model, **load_kwargs)
-    if use_nf4:
-        emb = base.model.embed_tokens
-        emb.to("cpu")
-        _orig_emb_fwd = emb.forward
-        def _cpu_embed_forward(self, input_ids):
-            return _orig_emb_fwd(input_ids.to("cpu")).to(torch.device("cuda:0"), non_blocking=True)
-        emb.forward = types.MethodType(_cpu_embed_forward, emb)
+    print(f"[eval-colab] model loaded, alloc={torch.cuda.memory_allocated()/1e9:.2f} GB", flush=True)
 
     results: dict[str, Any] = {}
     if args.out_json.exists():
