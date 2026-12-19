@@ -41,6 +41,36 @@ def _sample_episode(task_id: str, family: str = "notes"):
     }
 
 
+def test_extract_decision_points_skips_stripped_historical_turns() -> None:
+    stripped_ep = {
+        "task_id": "cal_stripped",
+        "family": "calendar",
+        "is_self_anchor": False,
+        "tools": [{"type": "function", "function": {"name": "manage_calendar"}}],
+        "messages": [
+            {"role": "system", "content": "Sys"},
+            {"role": "user", "content": "Add a calendar event tomorrow"},
+            # Stripped historical turn (no tool_calls, prev role is user, non-general family) -> MUST be skipped!
+            {"role": "assistant", "content": "I created the event."},
+            {"role": "user", "content": "Now delete it"},
+            {
+                "role": "assistant",
+                "content": "",
+                "tool_calls": [{"id": "c1", "type": "function", "function": {"name": "manage_calendar", "arguments": {"action": "delete_event"}}}],
+            },
+            {"role": "tool", "tool_call_id": "c1", "name": "manage_calendar", "content": "deleted"},
+            # Genuine post-tool final answer (prev role is tool) -> MUST be kept!
+            {"role": "assistant", "content": "Deleted."},
+        ],
+    }
+    pts = brd.extract_decision_points([stripped_ep])
+    assert len(pts) == 2
+    assert pts[0]["ground_truth"]["is_no_tool"] is False
+    assert pts[0]["ground_truth"]["expected_tool"] == "manage_calendar"
+    assert pts[1]["ground_truth"]["is_no_tool"] is True
+    assert pts[1]["gold_assistant"]["content"] == "Deleted."
+
+
 def test_extract_decision_points_and_leak_guard() -> None:
     train_eps = [_sample_episode("tr_1"), _sample_episode("leaked_val")]
     held_out = {"leaked_val"}

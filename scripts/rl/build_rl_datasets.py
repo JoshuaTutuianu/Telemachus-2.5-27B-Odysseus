@@ -46,11 +46,22 @@ def _parse_tc_args(tc: dict[str, Any]) -> dict[str, Any]:
 
 
 def extract_decision_points(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Extract every assistant decision point (prefix + tools + ground_truth) from SFT episodes."""
+    """Extract clean assistant decision points (prefix + tools + ground_truth) from SFT episodes.
+
+    IMPORTANT: Odysseus strips prior turns' `tool_calls` and `tool` messages from history on
+    subsequent turns. Therefore, an assistant message with no `tool_calls` is ONLY a genuine
+    `is_no_tool=True` decision point if:
+      1. The episode is a genuine no-tool family (`general`) or self-anchor, OR
+      2. The immediately preceding message has `role == "tool"` (post-tool final answer).
+    Stripped historical action turns (e.g., user asks to create an event -> assistant text
+    claiming it created the event with no tool_calls) are skipped so neither DPO/GRPO nor
+    held-out evaluation ever trains or scores on stripped tool calls.
+    """
     points: list[dict[str, Any]] = []
     for ep in rows:
         tid = ep["task_id"]
         fam = ep.get("family", "unknown")
+        is_no_tool_ep = (fam == "general") or bool(ep.get("is_self_anchor", False))
         tools = ep.get("tools") or []
         msgs = ep.get("messages") or []
         for idx, m in enumerate(msgs):
@@ -72,6 +83,10 @@ def extract_decision_points(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
                     "max_calls": max(1, len(tcs)),
                 }
             else:
+                prev_role = prefix[-1].get("role")
+                if not is_no_tool_ep and prev_role != "tool":
+                    # Stripped historical turn from an earlier multi-turn tool call; skip!
+                    continue
                 gt = {
                     "is_no_tool": True,
                     "expected_tool": None,
