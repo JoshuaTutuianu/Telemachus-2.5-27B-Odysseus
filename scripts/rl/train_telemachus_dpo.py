@@ -211,6 +211,8 @@ def main() -> None:
     parser.add_argument("--max-pairs", type=int, default=0)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--precision", choices=["auto", "bf16", "nf4"], default="auto")
+    parser.add_argument("--ref-cache", type=Path, default=None, help="JSON cache path for precomputed reference logprobs")
+    parser.add_argument("--save-every-opt-steps", type=int, default=0, help="Save intermediate peft checkpoints every N opt steps")
     args = parser.parse_args()
 
     random.seed(args.seed)
@@ -289,16 +291,37 @@ def main() -> None:
     model.print_trainable_parameters()
     print(f"[{args.tag}] loaded base + {args.init_adapter} in {time.perf_counter() - t_load:.1f}s", flush=True)
 
-    # Precompute exact reference logprobs under initial c5 adapter (anchors KL directly to c5!)
+    # Precompute exact reference logprobs under initial c5 adapter (with optional disk cache!)
     t_ref = time.perf_counter()
+    ref_cache_data: dict[str, list[float]] = {}
+    if args.ref_cache is not None and args.ref_cache.exists():
+        try:
+            ref_cache_data = json.loads(args.ref_cache.read_text(encoding="utf-8"))
+        except Exception:
+            ref_cache_data = {}
+
+    cache_hits = 0
     model.eval()
     with torch.no_grad():
         for ep in encoded_pairs:
-            ref_c, _ = compute_completion_lp_sum(model, ep["c_ids"], ep["c_plen"], args.ce_chunk)
-            ref_r, _ = compute_completion_lp_sum(model, ep["r_ids"], ep["r_plen"], args.ce_chunk)
-            ep["ref_c_lp"] = float(ref_c.item())
-            ep["ref_r_lp"] = float(ref_r.item())
-    print(f"[{args.tag}] precomputed c5 reference logprobs for {len(encoded_pairs)} pairs in {time.perf_counter() - t_ref:.1f}s", flush=True)
+            pid = ep["pair_id"]
+            if pid in ref_cache_data:
+                ep["ref_c_lp"], ep["ref_r_lp"] = float(ref_cache_data[pid][0]), float(ref_cache_data[pid][1])
+                cache_hits += 1
+            else:
+                ref_c, _ = compute_completion_lp_sum(model, ep["c_ids"], ep["c_plen"], args.ce_chunk)
+                ref_r, _ = compute_completion_lp_sum(model, ep["r_ids"], ep["r_plen"], args.ce_chunk)
+                ep["ref_c_lp"] = float(ref_c.item())
+                ep["ref_r_lp"] = float(ref_r.item())
+                ref_cache_data[pid] = [ep["ref_c_lp"], ep["ref_r_lp"]]
+    if args.ref_cache is not None:
+        args.ref_cache.parent.mkdir(parents=True, exist_ok=True)
+        args.ref_cache.write_text(json.dumps(ref_cache_data), encoding="utf-8")
+    print(
+        f"[{args.tag}] reference logprobs ready for {len(encoded_pairs)} pairs "
+        f"(cache_hits={cache_hits}) in {time.perf_counter() - t_ref:.1f}s",
+        flush=True,
+    )
 
     total_examples = int(math.ceil(len(encoded_pairs) * args.epochs))
     order: list[dict[str, Any]] = []
@@ -385,6 +408,10 @@ def main() -> None:
                 log_f.flush()
                 if opt_step == 1 or opt_step % 5 == 0 or opt_step == total_opt_steps:
                     print(f"[{args.tag}] {json.dumps(row)}", flush=True)
+                if args.save_every_opt_steps > 0 and opt_step % args.save_every_opt_steps == 0 and opt_step < total_opt_steps:
+                    ckpt_dir = args.out_dir / f"ckpt_step{opt_step}"
+                    ckpt_dir.mkdir(parents=True, exist_ok=True)
+                    model.save_pretrained(str(ckpt_dir))
 
     peft_dir = args.out_dir / "peft"
     peft_dir.mkdir(parents=True, exist_ok=True)
