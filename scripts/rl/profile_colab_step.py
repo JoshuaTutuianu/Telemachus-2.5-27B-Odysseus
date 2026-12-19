@@ -81,6 +81,7 @@ def main() -> None:
         emb.forward = types.MethodType(_cpu_emb, emb)
     model.enable_input_require_grads()
     model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+    torch.cuda.empty_cache()
     model = get_peft_model(
         model,
         LoraConfig(r=8, lora_alpha=16, lora_dropout=0.0, bias="none", task_type="CAUSAL_LM", target_modules=sft.TARGET_MODULES),
