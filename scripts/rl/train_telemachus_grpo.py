@@ -153,6 +153,8 @@ def main() -> None:
     parser.add_argument("--adv-mode", choices=["dr_grpo", "grpo"], default="dr_grpo")
     parser.add_argument("--enable-thinking", action="store_true")
     parser.add_argument("--init-scale", type=float, default=0.5, help="Bake deployment scale (0.5) into c5 before GRPO")
+    parser.add_argument("--gen-batch-size", type=int, default=2, help="Micro-batch size for rollout generation (cuts L4 VRAM)")
+    parser.add_argument("--save-every", type=int, default=10, help="Save intermediate PEFT checkpoint every N steps")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--precision", choices=["auto", "bf16", "nf4"], default="auto")
     args = parser.parse_args()
@@ -272,43 +274,47 @@ def main() -> None:
             p_ids = pt["prompt_ids"]
             p_len = len(p_ids)
 
-            # 1. On-policy rollout generation (batch G copies of prompt on GPU!)
+            # 1. On-policy rollout generation in VRAM-safe micro-batches of gen_batch_size
             t_gen = time.perf_counter()
             _set_embed_device("cuda")
             model.eval()
             base.config.use_cache = True
             base.gradient_checkpointing_disable()
-            in_ids = torch.tensor([p_ids] * args.group_size, dtype=torch.long, device="cuda")
-            attn_mask = torch.ones_like(in_ids)
-            with torch.no_grad():
-                gen_out = model.generate(
-                    input_ids=in_ids,
-                    attention_mask=attn_mask,
-                    max_new_tokens=args.max_new_tokens,
-                    do_sample=True,
-                    temperature=args.temperature,
-                    top_p=0.95,
-                    pad_token_id=tokenizer.pad_token_id,
-                    eos_token_id=tokenizer.eos_token_id,
-                    use_cache=True,
-                )
-            gen_s = time.perf_counter() - t_gen
-
             comp_ids_list: list[list[int]] = []
             rewards: list[float] = []
             passes: list[bool] = []
-            for g_i in range(args.group_size):
-                seq = gen_out[g_i, p_len:].tolist()
-                # Trim trailing pad tokens
-                while seq and seq[-1] == tokenizer.pad_token_id and len(seq) > 1:
-                    seq.pop()
-                if not seq:
-                    seq = [tokenizer.eos_token_id]
-                comp_ids_list.append(seq)
-                txt = tokenizer.decode(seq, skip_special_tokens=False)
-                sc = tv.score_completion(txt, pt.get("tools") or [], pt["ground_truth"])
-                rewards.append(float(sc["reward"]))
-                passes.append(bool(sc["passed"]))
+            remaining = args.group_size
+            while remaining > 0:
+                bs = min(args.gen_batch_size, remaining)
+                in_ids = torch.tensor([p_ids] * bs, dtype=torch.long, device="cuda")
+                attn_mask = torch.ones_like(in_ids)
+                with torch.no_grad():
+                    gen_out = model.generate(
+                        input_ids=in_ids,
+                        attention_mask=attn_mask,
+                        max_new_tokens=args.max_new_tokens,
+                        do_sample=True,
+                        temperature=args.temperature,
+                        top_p=0.95,
+                        pad_token_id=tokenizer.pad_token_id,
+                        eos_token_id=tokenizer.eos_token_id,
+                        use_cache=True,
+                    )
+                for g_i in range(bs):
+                    seq = gen_out[g_i, p_len:].tolist()
+                    while seq and seq[-1] == tokenizer.pad_token_id and len(seq) > 1:
+                        seq.pop()
+                    if not seq:
+                        seq = [tokenizer.eos_token_id]
+                    comp_ids_list.append(seq)
+                    txt = tokenizer.decode(seq, skip_special_tokens=False)
+                    sc = tv.score_completion(txt, pt.get("tools") or [], pt["ground_truth"])
+                    rewards.append(float(sc["reward"]))
+                    passes.append(bool(sc["passed"]))
+                del in_ids, attn_mask, gen_out
+                torch.cuda.empty_cache()
+                remaining -= bs
+            gen_s = time.perf_counter() - t_gen
 
             advs = compute_group_advantages(rewards, mode=args.adv_mode)
             mean_r = statistics.mean(rewards)
@@ -401,6 +407,12 @@ def main() -> None:
             log_f.write(json.dumps(row) + "\n")
             log_f.flush()
             print(f"[{args.tag}] {json.dumps(row)}", flush=True)
+            del old_lps_list, ref_lps_list
+            torch.cuda.empty_cache()
+            if args.save_every > 0 and step_idx % args.save_every == 0 and step_idx < args.max_steps:
+                ckpt_dir = args.out_dir / f"ckpt_step{step_idx}"
+                ckpt_dir.mkdir(parents=True, exist_ok=True)
+                model.save_pretrained(str(ckpt_dir))
 
     peft_dir = args.out_dir / "peft"
     peft_dir.mkdir(parents=True, exist_ok=True)
